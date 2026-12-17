@@ -33,34 +33,35 @@ function download(url, options) {
   });
 }
 
-function makeStoredZip(entries) {
+function makeDeflatedZip(entries) {
   const local = [];
   const central = [];
   let offset = 0;
   entries.forEach(({ name, data }) => {
     const nameBytes = Buffer.from(name, 'utf8');
+    const compressed = zlib.deflateRawSync(data);
     const header = Buffer.alloc(30);
     header.writeUInt32LE(0x04034b50, 0);
     header.writeUInt16LE(20, 4);
     header.writeUInt16LE(0, 6);
-    header.writeUInt16LE(0, 8);
-    header.writeUInt32LE(data.length, 18);
+    header.writeUInt16LE(8, 8);
+    header.writeUInt32LE(compressed.length, 18);
     header.writeUInt32LE(data.length, 22);
     header.writeUInt16LE(nameBytes.length, 26);
-    local.push(header, nameBytes, data);
+    local.push(header, nameBytes, compressed);
 
     const directory = Buffer.alloc(46);
     directory.writeUInt32LE(0x02014b50, 0);
     directory.writeUInt16LE(20, 4);
     directory.writeUInt16LE(20, 6);
     directory.writeUInt16LE(0, 8);
-    directory.writeUInt16LE(0, 10);
-    directory.writeUInt32LE(data.length, 20);
+    directory.writeUInt16LE(8, 10);
+    directory.writeUInt32LE(compressed.length, 20);
     directory.writeUInt32LE(data.length, 24);
     directory.writeUInt16LE(nameBytes.length, 28);
     directory.writeUInt32LE(offset, 42);
     central.push(directory, nameBytes);
-    offset += header.length + nameBytes.length + data.length;
+    offset += header.length + nameBytes.length + compressed.length;
   });
   const centralBytes = Buffer.concat(central);
   const end = Buffer.alloc(22);
@@ -85,7 +86,7 @@ function makeJtvArchive() {
   ndx.writeUInt32LE(filetime >>> 0, 4);
   ndx.writeUInt32LE(Math.floor(filetime / 4294967296), 8);
   ndx.writeUInt16LE(26, 12);
-  return makeStoredZip([
+  return makeDeflatedZip([
     { name: 'Test channel.pdt', data: pdt },
     { name: 'Test channel.ndx', data: ndx },
   ]);
