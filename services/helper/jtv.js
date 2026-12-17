@@ -176,4 +176,9 @@ function convertJtvZip(buffer, options) {
   return '<?xml version="1.0" encoding="UTF-8"?><tv>' + channels.join('') + programmes.join('') + '</tv>';
 }
 
-module.exports = { convertJtvZip: convertJtvZip };
+module.exports = {
+  convertJtvZip: convertJtvZip,
+  readZipEntries: readZipEntries,
+  parsePdt: parsePdt,
+  parseNdx: parseNdx,
+};
