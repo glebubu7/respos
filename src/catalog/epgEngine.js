@@ -236,7 +236,7 @@ export async function refreshEpgSource(sourceOrId) {
         stop: item.stop.getTime(),
         title: item.title || '',
         description: item.description || '',
-        category: item.category || '',
+        categories: item.category ? [item.category] : [],
         icon: item.icon || '',
         ...(item.catchupId ? { catchupId: item.catchupId } : {}),
         channelId: id,
