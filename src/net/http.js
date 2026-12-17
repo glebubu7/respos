@@ -169,6 +169,9 @@ export async function fetchEpg(url, onChunk) {
     if (e.code === 'http') {
       throw new NetError('http', describeStatus(e.status || 0), e.status);
     }
+    if (e.code === 'format') {
+      throw new NetError('format', e.message || 'The EPG file format is invalid.');
+    }
     if (e.code === 'too-big') {
       throw new NetError('too-big', 'The EPG file is too large for the TV.');
     }
