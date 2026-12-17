@@ -61,10 +61,9 @@ function makeZip(files) {
 
 function makeJtvPair() {
   const header = Buffer.from('JTV 3.x TV Program Data\n\n\n', 'ascii');
-  const title = Buffer.from('Тестовая передача', 'utf8');
-  // The JTV PDT stores Windows-1251 bytes; this fixture title is ASCII-safe
-  // for the binary layout test, with a separate decoder assertion below.
-  const pdtTitle = Buffer.from([0x54, 0x65, 0x73, 0x74]);
+  const title = 'Тестовая передача';
+  // JTV PDT stores programme titles in Windows-1251.
+  const pdtTitle = Buffer.from([0xd2, 0xe5, 0xf1, 0xf2, 0xee, 0xe2, 0xe0, 0xff, 0x20, 0xef, 0xe5, 0xf0, 0xe5, 0xe4, 0xe0, 0xf7, 0xe0]);
   const pdt = Buffer.concat([header, Buffer.from([pdtTitle.length, 0]), pdtTitle]);
   const startMs = Date.UTC(2026, 11, 17, 12, 0, 0);
   const ticks = Math.round((startMs + 11644473600000) * 10000);
@@ -99,7 +98,7 @@ test('converts a JTV ZIP containing PDT/NDX pairs into XMLTV', async () => {
       }, (error) => error ? reject(error) : resolve());
     });
     assert.match(xml, /<display-name>Test Channel<\/display-name>/);
-    assert.match(xml, /<title>Test<\/title>/);
+    assert.match(xml, /<title>Тестовая передача<\/title>/);
     assert.match(xml, /start="20261217120000 \+0300"/);
   } finally {
     await new Promise((resolve) => server.close(resolve));
