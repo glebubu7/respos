@@ -162,7 +162,7 @@ function convertJtvZip(buffer, options) {
     var titles = parsePdt(entry.data);
     var schedule = parseNdx(ndx.data, titles);
     if (!schedule.length) continue;
-    var id = 'jtv-' + channels.length;
+    var id = 'jtv-' + encodeURIComponent(base.toLowerCase());
     channels.push('<channel id="' + id + '"><display-name>' + xmlEscape(base) + '</display-name></channel>');
     for (var p = 0; p < schedule.length; p += 1) {
       var stop = p + 1 < schedule.length ? schedule[p + 1].start : schedule[p].start + 60 * 60 * 1000;
