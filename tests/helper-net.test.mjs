@@ -100,6 +100,18 @@ test('converts a Teleguide JTV ZIP archive into XMLTV', () => {
   assert.ok(xml.endsWith('</tv>'));
 });
 
+test('reports a damaged JTV ZIP as a format error', async () => {
+  await withServer((req, res) => {
+    res.setHeader('Content-Type', 'application/zip');
+    res.end(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]));
+  }, async (url) => {
+    await assert.rejects(download(url), (error) => {
+      assert.equal(error.code, 'format');
+      return true;
+    });
+  });
+});
+
 test('downloads JTV ZIP through the EPG helper and emits XMLTV chunks', async () => {
   const archive = makeJtvArchive();
   await withServer((req, res) => {
