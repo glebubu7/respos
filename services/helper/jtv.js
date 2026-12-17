@@ -96,8 +96,8 @@ function decodeTitle(bytes) {
 }
 
 function parsePdt(data) {
-  var headerA = Buffer.from('JTV 3.x TV Program Data\\n\\n\\n', 'binary');
-  var headerB = Buffer.from('JTV 3.x TV Program Data\\xa0\\xa0\\xa0', 'binary');
+  var headerA = Buffer.from('JTV 3.x TV Program Data\n\n\n', 'binary');
+  var headerB = Buffer.from('JTV 3.x TV Program Data\xa0\xa0\xa0', 'binary');
   if (data.length < 26 || (!data.slice(0, 26).equals(headerA) && !data.slice(0, 26).equals(headerB))) {
     throw new Error('Invalid JTV PDT header.');
   }
