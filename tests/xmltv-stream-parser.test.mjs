@@ -22,7 +22,7 @@ const XML = `<?xml version="1.0" encoding="UTF-8"?>
     <display-name>News World</display-name>
     <icon src="https://example.test/news.png"/>
   </channel>
-  <programme channel="news" start="20261217180000 +0500" stop="20261217190000 +0500">
+  <programme channel="news" start="20261217130000 +0500" stop="20261217140000 +0500">
     <title><![CDATA[Новости &amp; обзор]]></title>
     <desc>Главные события &amp; подробности</desc>
     <category>Новости</category>
@@ -93,7 +93,7 @@ test('keeps programmes nearest to now when the storage ceiling is reached', () =
   const xml = '<tv><channel id="news"><display-name>News</display-name></channel>'
     + '<programme channel="news" start="20261217200000 +0500" stop="20261217210000 +0500">'
     + '<title>Later</title></programme>'
-    + '<programme channel="news" start="20261217130000 +0500" stop="20261217140000 +0500">'
+    + '<programme channel="news" start="20261217180000 +0500" stop="20261217190000 +0500">'
     + '<title>Sooner</title></programme></tv>';
   const parser = new XMLTVStreamParser({ nowMs: NOW, maxProgrammes: 1 }, {
     channel: () => {},
