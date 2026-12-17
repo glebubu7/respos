@@ -122,7 +122,8 @@ test('downloads JTV ZIP through the EPG helper and emits XMLTV chunks', async ()
   const archive = makeJtvArchive();
   await withServer((req, res) => {
     res.setHeader('Content-Type', 'application/zip');
-    res.end(archive);
+    res.write(archive.subarray(0, 2));
+    setTimeout(() => res.end(archive.subarray(2)), 10);
   }, async (url) => {
     const xml = await download(url, { chunkChars: 17 });
     assert.ok(xml.includes('<channel id="jtv-test%20channel">'));
