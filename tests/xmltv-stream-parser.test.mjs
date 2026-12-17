@@ -72,3 +72,17 @@ test('rejects writes after finish', () => {
   parser.finish();
   assert.throws(() => parser.write('<tv/>'), /after finish/);
 });
+
+test('reports malformed programme records instead of silently accepting them', () => {
+  const parser = new XMLTVStreamParser({ nowMs: NOW }, {
+    channel: () => {},
+    programme: () => {},
+    evict: () => {},
+  });
+  parser.write('<tv><channel id="news"><display-name>News</display-name></channel>'
+    + '<programme start="20261217130000 +0500" stop="20261217140000 +0500">'
+    + '<title>Missing channel id</title></programme></tv>');
+  parser.finish();
+  assert.equal(parser.stats.incomplete, false);
+  assert.equal(parser.stats.malformed, 1);
+});
