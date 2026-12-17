@@ -22,6 +22,7 @@ import { focus, getFocused } from '../nav/focus.js';
 import { KEY, colorOf, directionOf } from '../util/keys.js';
 import { bindLogo } from '../cache/logoCache.js';
 import { catalog } from '../catalog/catalog.js';
+import { getEpgWindow } from '../catalog/epgEngine.js';
 
 /** Columns at 1920×1080 (the layout scales with the screen). */
 const COLUMNS = 6;
@@ -70,6 +71,12 @@ export class ChannelGrid {
     this.metrics = null;
     this.pressTimer = null;
     this.pressIndex = -1;
+    // EPG reads follow the virtualised viewport instead of loading the full list.
+    this.epgWindows = new Map();
+    this.epgPending = new Map();
+    this.epgLabels = new Map();
+    this.epgLoadTimer = null;
+    this.epgView = 0;
 
     this.inner = h('div', { class: 'grid-inner' });
     this.emptyEl = h('div', { class: 'grid-empty' });
@@ -86,6 +93,8 @@ export class ChannelGrid {
   destroy() {
     window.removeEventListener('resize', this.onResize);
     clearTimeout(this.pressTimer);
+    clearTimeout(this.epgLoadTimer);
+    this.epgView += 1;
   }
 
   /**
@@ -96,6 +105,8 @@ export class ChannelGrid {
   setItems(items, opts) {
     const keepKey = opts && opts.keepKey;
     this.items = items;
+    this.epgView += 1;
+    clearTimeout(this.epgLoadTimer);
     let index = 0;
     if (keepKey) {
       const i = items.findIndex((ch) => ch.k === keepKey);
@@ -104,6 +115,7 @@ export class ChannelGrid {
     this.index = Math.min(index, Math.max(0, items.length - 1));
     for (const t of this.tiles.values()) t.remove();
     this.tiles.clear();
+    this.epgLabels.clear();
     this.firstRow = 0;
     this.metrics = null;
     this.render();
@@ -151,7 +163,7 @@ export class ChannelGrid {
     const gap = 1.25 * rem;
     const tileW = (width - gap * (COLUMNS - 1)) / COLUMNS;
     const plateH = tileW * 0.5625;
-    const tileH = plateH + 4.6 * rem; // plate + name + badge line
+    const tileH = plateH + 5.8 * rem; // plate + name + EPG preview + badge line
     const rowH = tileH + gap;
     const visibleRows = Math.max(1, Math.floor((height + gap) / rowH));
     this.metrics = {
@@ -187,6 +199,7 @@ export class ChannelGrid {
     // Three fit on a tile; the rest are in Channel details.
     badges.length = Math.min(badges.length, 3);
     const fav = this.opts.isFavourite && this.opts.isFavourite(ch);
+    const epgLabel = h('div', { class: 'tile-epg' }, '');
     const tile = h('div', {
       class: 'tile focusable' + (fav ? ' fav' : '') + (ch.available === false ? ' unavailable' : ''),
       dataset: { i: String(i) },
@@ -204,8 +217,11 @@ export class ChannelGrid {
     }, [
       plate,
       h('div', { class: 'tile-name' }, ch.n),
+      epgLabel,
       h('div', { class: 'tile-meta' }, [h('span', { class: 'tile-fav' }, '♥')].concat(badges)),
     ]);
+    this.epgLabels.set(i, epgLabel);
+    this.paintEpgLabel(i, ch.k);
     const epgLogo = catalog.epgMatches && catalog.epgMatches[ch.k] ? catalog.epgMatches[ch.k].icon : '';
     bindLogo(img, ch.l || epgLogo);
     return tile;
@@ -224,6 +240,7 @@ export class ChannelGrid {
       if (i < from || i >= to) {
         t.remove();
         this.tiles.delete(i);
+        this.epgLabels.delete(i);
       }
     }
     for (let i = from; i < to; i += 1) {
@@ -234,6 +251,51 @@ export class ChannelGrid {
       }
     }
     this.inner.style.transform = `translate3d(0,${-this.firstRow * m.rowH}px,0)`;
+    this.scheduleVisibleEpgLoad(from, to);
+  }
+
+  /** Debounced viewport EPG loading, like Sharktie's windowed loader. */
+  scheduleVisibleEpgLoad(from, to) {
+    clearTimeout(this.epgLoadTimer);
+    const view = this.epgView;
+    this.epgLoadTimer = setTimeout(() => this.loadVisibleEpg(from, to, view), 250);
+  }
+
+  /** Loads only matched channels around the viewport, four reads at a time. */
+  async loadVisibleEpg(from, to, view) {
+    const needed = [];
+    for (let i = from; i < to; i += 1) {
+      const channel = this.items[i];
+      const match = channel && catalog.epgMatches && catalog.epgMatches[channel.k];
+      if (!channel || !match || !match.channelId || this.epgWindows.has(channel.k) || this.epgPending.has(channel.k)) continue;
+      needed.push({ channel, match, index: i, key: channel.k });
+    }
+    for (let i = 0; i < needed.length; i += 4) {
+      const batch = needed.slice(i, i + 4);
+      const tasks = batch.map(({ channel, match, index, key }) => {
+        const task = getEpgWindow(match.channelId, channel.n, Date.now(), 1)
+          .then((data) => {
+            this.epgWindows.set(key, data || null);
+            if (view === this.epgView && this.items[index] && this.items[index].k === key) this.paintEpgLabel(index, key);
+          })
+          .catch(() => { this.epgWindows.set(key, null); })
+          .finally(() => { this.epgPending.delete(key); });
+        this.epgPending.set(key, task);
+        return task;
+      });
+      await Promise.all(tasks);
+    }
+  }
+
+  /** Displays the current programme, or the next one when the channel is off-air. */
+  paintEpgLabel(index, key) {
+    const label = this.epgLabels.get(index);
+    const data = this.epgWindows.get(key);
+    if (!label || !data) return;
+    const programme = data.current || (data.next && data.next[0]);
+    label.textContent = programme
+      ? (data.current ? 'СЕЙЧАС · ' : 'ДАЛЕЕ · ') + (programme.title || 'Без названия')
+      : '';
   }
 
   /** Re-renders the visible tiles (e.g. after favourites changed). */
@@ -241,6 +303,7 @@ export class ChannelGrid {
     const focusedIndex = this.hasFocus() ? this.index : -1;
     for (const t of this.tiles.values()) t.remove();
     this.tiles.clear();
+    this.epgLabels.clear();
     this.render();
     if (focusedIndex >= 0) this.focusIndex(focusedIndex);
   }

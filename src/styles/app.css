@@ -492,6 +492,16 @@ body.no-sidebar .content {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.tile-epg {
+  height: 1.1rem;
+  margin-top: 0.1rem;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 0.95rem;
+  line-height: 1.1rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .tile-meta {
   height: 1.8rem;
   margin-top: 0.3rem;
