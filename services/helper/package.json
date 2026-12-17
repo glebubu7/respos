@@ -1,5 +1,5 @@
 {
-  "name": "io.github.glebubu7.respos.service",
+  "name": "io.github.pustal.prosperlgtv.service",
   "version": "1.2.0",
   "description": "Downloads playlists, diagnoses streams and serves the local phone setup page for Respos.",
   "main": "service.js",
