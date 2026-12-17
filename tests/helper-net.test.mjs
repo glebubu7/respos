@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 
 const require = createRequire(import.meta.url);
 const { fetchEpg } = require('../services/helper/net.js');
+const { convertJtvZip } = require('../services/helper/jtv.js');
 
 async function withServer(handler, run) {
   const server = http.createServer(handler);
@@ -31,6 +32,85 @@ function download(url, options) {
     });
   });
 }
+
+function makeStoredZip(entries) {
+  const local = [];
+  const central = [];
+  let offset = 0;
+  entries.forEach(({ name, data }) => {
+    const nameBytes = Buffer.from(name, 'utf8');
+    const header = Buffer.alloc(30);
+    header.writeUInt32LE(0x04034b50, 0);
+    header.writeUInt16LE(20, 4);
+    header.writeUInt16LE(0, 6);
+    header.writeUInt16LE(0, 8);
+    header.writeUInt32LE(data.length, 18);
+    header.writeUInt32LE(data.length, 22);
+    header.writeUInt16LE(nameBytes.length, 26);
+    local.push(header, nameBytes, data);
+
+    const directory = Buffer.alloc(46);
+    directory.writeUInt32LE(0x02014b50, 0);
+    directory.writeUInt16LE(20, 4);
+    directory.writeUInt16LE(20, 6);
+    directory.writeUInt16LE(0, 8);
+    directory.writeUInt16LE(0, 10);
+    directory.writeUInt32LE(data.length, 20);
+    directory.writeUInt32LE(data.length, 24);
+    directory.writeUInt16LE(nameBytes.length, 28);
+    directory.writeUInt32LE(offset, 42);
+    central.push(directory, nameBytes);
+    offset += header.length + nameBytes.length + data.length;
+  });
+  const centralBytes = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralBytes.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat(local.concat([centralBytes, end]));
+}
+
+function makeJtvArchive() {
+  const pdt = Buffer.concat([
+    Buffer.from('JTV 3.x TV Program Data\\n\\n\\n', 'binary'),
+    Buffer.from([4, 0]),
+    Buffer.from('News', 'ascii'),
+  ]);
+  const ndx = Buffer.alloc(14);
+  ndx.writeUInt16LE(1, 0);
+  const startMs = Date.UTC(2026, 11, 17, 13, 0, 0);
+  const filetime = (startMs + 11644473600000) * 10000;
+  ndx.writeUInt32LE(filetime >>> 0, 4);
+  ndx.writeUInt32LE(Math.floor(filetime / 4294967296), 8);
+  ndx.writeUInt16LE(26, 12);
+  return makeStoredZip([
+    { name: 'Test channel.pdt', data: pdt },
+    { name: 'Test channel.ndx', data: ndx },
+  ]);
+}
+
+test('converts a Teleguide JTV ZIP archive into XMLTV', () => {
+  const xml = convertJtvZip(makeJtvArchive());
+  assert.match(xml, /<display-name>Test channel<\\/display-name>/);
+  assert.match(xml, /start="20261217130000 \\+0300"/);
+  assert.match(xml, /<title>News<\\/title>/);
+  assert.match(xml, /<\\/tv>$/);
+});
+
+test('downloads JTV ZIP through the EPG helper and emits XMLTV chunks', async () => {
+  const archive = makeJtvArchive();
+  await withServer((req, res) => {
+    res.setHeader('Content-Type', 'application/zip');
+    res.end(archive);
+  }, async (url) => {
+    const xml = await download(url, { chunkChars: 17 });
+    assert.match(xml, /<channel id="jtv-0">/);
+    assert.match(xml, /<title>News<\\/title>/);
+    assert.match(xml, /<\\/tv>$/);
+  });
+});
 
 test('decompresses gzip when its signature is split across network chunks', async () => {
   const xml = '<tv><channel id="news"><display-name>Новости</display-name></channel></tv>';
