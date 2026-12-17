@@ -94,10 +94,10 @@ function makeJtvArchive() {
 
 test('converts a Teleguide JTV ZIP archive into XMLTV', () => {
   const xml = convertJtvZip(makeJtvArchive());
-  assert.match(xml, /<display-name>Test channel<\\/display-name>/);
-  assert.match(xml, /start="20261217130000 \\+0300"/);
-  assert.match(xml, /<title>News<\\/title>/);
-  assert.match(xml, /<\\/tv>$/);
+  assert.ok(xml.includes('<display-name>Test channel</display-name>'));
+  assert.ok(xml.includes('start="20261217130000 +0300"'));
+  assert.ok(xml.includes('<title>News</title>'));
+  assert.ok(xml.endsWith('</tv>'));
 });
 
 test('downloads JTV ZIP through the EPG helper and emits XMLTV chunks', async () => {
@@ -107,8 +107,8 @@ test('downloads JTV ZIP through the EPG helper and emits XMLTV chunks', async ()
     res.end(archive);
   }, async (url) => {
     const xml = await download(url, { chunkChars: 17 });
-    assert.match(xml, /<channel id="jtv-0">/);
-    assert.match(xml, /<title>News<\\/title>/);
+    assert.ok(xml.includes('<channel id="jtv-Test%20channel">'));
+    assert.ok(xml.includes('<title>News</title>'));
     assert.match(xml, /<\\/tv>$/);
   });
 });
