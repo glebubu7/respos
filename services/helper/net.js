@@ -266,14 +266,15 @@ function extractZipXml(archive, maxBytes) {
       if (e && e.code === 'too-big') throw netError('too-big', 'The EPG file is too large.');
       throw zipError('an archive entry could not be decompressed.');
     }
-    if (output.length !== entry.uncompressedSize || crc32(output) !== entry.crc) throw zipError('archive entry integrity check failed.');
+    if (output.length !== entry.uncompressedSize) throw zipError('uncompressed size does not match.');
+    if (crc32(output) !== entry.crc) throw zipError('CRC check failed.');
     return output;
   }
 
   var cursor = centralOffset;
   var entries = [];
   var xmlEntry = null;
-  var expanded = 0;
+  var fallbackEntry = null;
   for (var i = 0; i < totalEntries; i++) {
     if (cursor + 46 > archive.length || archive.readUInt32LE(cursor) !== 0x02014b50) throw zipError('central directory entry is damaged.');
     var flags = archive.readUInt16LE(cursor + 8);
@@ -293,11 +294,13 @@ function extractZipXml(archive, maxBytes) {
     if (/\/$/.test(name)) continue;
     var entry = { name: name, nameBytes: nameBytes, flags: flags, method: method, crc: crc,
       compressedSize: compressedSize, uncompressedSize: uncompressedSize, localOffset: localOffset };
-    if (/\.(xml|xmltv)$/i.test(name)) {
+    if (!fallbackEntry) fallbackEntry = entry;
+    if (/\.(xml|xmltv|jtv)$/i.test(name)) {
       if (!xmlEntry) xmlEntry = entry;
     } else if (/\.(pdt|ndx)$/i.test(name)) entries.push(entry);
   }
   if (xmlEntry) return unpack(xmlEntry);
+  if (!entries.length && fallbackEntry) return unpack(fallbackEntry);
   if (!entries.length) throw zipError('no XMLTV or JTV files were found.');
 
   var byName = Object.create(null);
