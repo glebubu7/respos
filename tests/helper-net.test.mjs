@@ -109,7 +109,7 @@ test('downloads JTV ZIP through the EPG helper and emits XMLTV chunks', async ()
     const xml = await download(url, { chunkChars: 17 });
     assert.ok(xml.includes('<channel id="jtv-test%20channel">'));
     assert.ok(xml.includes('<title>News</title>'));
-    assert.match(xml, /<\\/tv>$/);
+    assert.ok(xml.endsWith('</tv>'));
   });
 });
 
