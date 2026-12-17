@@ -155,7 +155,7 @@ function convertJtvZip(buffer, options) {
   var names = Object.keys(entries);
   for (var i = 0; i < names.length; i += 1) {
     var entry = entries[names[i]];
-    if (!/\\.pdt$/i.test(entry.name)) continue;
+    if (!/\.pdt$/i.test(entry.name)) continue;
     var base = entry.name.slice(0, -4);
     var ndx = entries[(base + '.ndx').toLowerCase()];
     if (!ndx) continue;
