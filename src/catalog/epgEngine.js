@@ -44,12 +44,22 @@ function idbRange(value) {
 
 async function putBatch(storeName, records) {
   if (!records.length) return true;
-  const result = await transaction(storeName, 'readwrite', (tx) => {
-    const store = tx.objectStore(storeName);
-    records.forEach((record) => store.put(record));
-    return records.length;
+  const db = await openDb();
+  if (!db) throw new Error('IndexedDB is not available.');
+  return new Promise((resolve, reject) => {
+    let tx;
+    try {
+      tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      records.forEach((record) => store.put(record));
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || new Error('EPG storage transaction failed.'));
+    tx.onabort = () => reject(tx.error || new Error('EPG storage transaction was aborted.'));
   });
-  return result === records.length;
 }
 
 async function readGeneration(storeName, generation, onRecord) {
