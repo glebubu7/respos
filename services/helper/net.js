@@ -85,6 +85,9 @@ function open(url, headers, timeoutMs, cb, redirects) {
       status: status,
       headers: res.headers,
       stream: stream,
+      // Keep the original IncomingMessage so callers can distinguish a clean
+      // HTTP message end from a socket that closed halfway through a body.
+      response: res,
       url: url,
       abort: function () { req.abort(); },
     });
@@ -258,6 +261,27 @@ function fetchEpg(url, opts, onChunk, cb) {
       });
       stream.on('error', function (e) {
         finish(netError('network', e.code || e.message));
+      });
+      // A readable can close without emitting 'end' (for example when the
+      // server drops a connection). Treat that as a failed transfer, never as
+      // a valid, shorter XML document.
+      stream.on('close', function () {
+        if (!ended && !finished) {
+          finish(netError('network', 'The EPG stream closed before it was complete.'));
+        }
+      });
+    }
+
+    // IncomingMessage emits 'aborted' for an interrupted HTTP body. The
+    // complete flag also catches a premature close on older Node/webOS builds.
+    if (res.response && typeof res.response.on === 'function') {
+      res.response.on('aborted', function () {
+        finish(netError('network', 'The EPG response was interrupted.'));
+      });
+      res.response.on('close', function () {
+        if (res.response.complete === false && !finished) {
+          finish(netError('network', 'The EPG response closed before it was complete.'));
+        }
       });
     }
 
