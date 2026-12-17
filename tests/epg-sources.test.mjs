@@ -13,6 +13,13 @@ globalThis.window = {
 
 const epg = await import('../src/catalog/epgSources.js');
 
+test('includes the requested XMLTV and Teleguide sources by default', () => {
+  const urls = epg.listEpgSources().map((source) => source.url);
+  assert.ok(urls.includes('http://programtv.ru/xmltv.xml.gz'));
+  assert.ok(urls.includes('http://cdn.epg.one/epg.xml.gz'));
+  assert.ok(urls.includes('http://www.teleguide.info/download/new3/jtv.zip'));
+});
+
 test('normalises and validates EPG URLs', () => {
   assert.equal(epg.normaliseEpgUrl('example.com/guide.xml'), 'http://example.com/guide.xml');
   assert.equal(epg.normaliseEpgUrl('https://example.com/guide.xml'), 'https://example.com/guide.xml');
