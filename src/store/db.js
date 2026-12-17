@@ -14,7 +14,7 @@
  */
 
 const DB_NAME = 'respos';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 /** @type {Promise<IDBDatabase|null>|null} */
 let opening = null;
@@ -85,7 +85,11 @@ export function openDb() {
         db.createObjectStore('epgMeta', { keyPath: 'id' });
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     req.onerror = () => {
       console.warn('IndexedDB unavailable; nothing will be stored', req.error);
       resolve(null);

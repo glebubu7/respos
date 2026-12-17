@@ -38,12 +38,31 @@ function idbRange(value) {
 
 async function putBatch(storeName, records) {
   if (!records.length) return true;
-  const result = await transaction(storeName, 'readwrite', (tx) => {
-    const store = tx.objectStore(storeName);
-    records.forEach((record) => store.put(record));
-    return records.length;
+  const db = await openDb();
+  if (!db) throw new Error('IndexedDB is unavailable; EPG data cannot be saved.');
+  if (!db.objectStoreNames.contains(storeName)) {
+    throw new Error('EPG storage is missing "' + storeName + '". Reopen the app to run the database upgrade.');
+  }
+  return new Promise((resolve, reject) => {
+    let tx;
+    try {
+      tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      records.forEach((record) => store.put(record));
+    } catch (error) {
+      reject(new Error('Could not start EPG storage transaction (' + (error.name || 'Error') + '): ' + error.message));
+      return;
+    }
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => {
+      const error = tx.error || new Error('IndexedDB transaction failed.');
+      reject(new Error('EPG storage error (' + (error.name || 'Error') + '): ' + error.message));
+    };
+    tx.onabort = () => {
+      const error = tx.error || new Error('IndexedDB transaction was aborted.');
+      reject(new Error('EPG storage aborted (' + (error.name || 'Error') + '): ' + error.message));
+    };
   });
-  return result === records.length;
 }
 
 async function readGeneration(storeName, generation, onRecord) {
@@ -202,15 +221,11 @@ export async function refreshEpgSource(sourceOrId) {
   async function flushPending(force) {
     while (channels.length >= BATCH_SIZE || (force && channels.length)) {
       const batch = channels.splice(0, BATCH_SIZE);
-      if (!await putBatch('epgChannels', batch)) {
-        throw new Error('Could not save EPG channel data.');
-      }
+      await putBatch('epgChannels', batch);
     }
     while (programmes.length >= BATCH_SIZE || (force && programmes.length)) {
       const batch = programmes.splice(0, BATCH_SIZE);
-      if (!await putBatch('epg', batch)) {
-        throw new Error('Could not save EPG programme data.');
-      }
+      await putBatch('epg', batch);
     }
   }
 
@@ -355,7 +370,7 @@ export async function getEpgProgrammes(channelId) {
     // scanned once per request until their source is refreshed.
     if (!indexedCount) {
       await readGeneration('epg', meta.generation, (item) => {
-        if (item.sourceId !== source.id || item.channel !== channelId) return;
+        if (item.sourceId !== source.id || item.channelId !== channelId) return;
         const key = item.start + '|' + item.stop + '|' + item.title;
         if (seen[key]) return;
         seen[key] = true;
