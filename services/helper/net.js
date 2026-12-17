@@ -14,6 +14,7 @@ var http = require('http');
 var https = require('https');
 var urlLib = require('url');
 var zlib = require('zlib');
+var convertJtvZip = require('./jtv').convertJtvZip;
 
 /** Maximum redirects followed for one request. */
 var MAX_REDIRECTS = 5;
@@ -288,10 +289,84 @@ function fetchEpg(url, opts, onChunk, cb) {
     var prefix = [];
     var prefixLength = 0;
 
+    function sendConvertedJtv(xml) {
+      if (xml.length > maxBytes) {
+        finish(netError('too-big', 'The converted JTV guide is too large.'));
+        return;
+      }
+      var offset = 0;
+      function sendNext() {
+        if (finished) return;
+        if (offset >= xml.length) {
+          finish(null);
+          return;
+        }
+        var chunk = xml.slice(offset, offset + chunkChars);
+        offset += chunk.length;
+        try {
+          onChunk(chunk, function (error) {
+            if (error) finish(error);
+            else sendNext();
+          });
+        } catch (e) {
+          finish(e);
+        }
+      }
+      sendNext();
+    }
+
+    function readJtvArchive(first, sourceEnded) {
+      var parts = [first];
+      var total = first.length;
+      function append(data) {
+        total += data.length;
+        if (total > maxBytes) {
+          finish(netError('too-big', 'The JTV ZIP archive is too large.'));
+          return;
+        }
+        parts.push(data);
+      }
+      function convert() {
+        if (finished) return;
+        try {
+          var xml = convertJtvZip(Buffer.concat(parts, total), { maxExpandedBytes: maxBytes });
+          parts = [];
+          sendConvertedJtv(xml);
+        } catch (e) {
+          finish(netError('network', e.message || 'The JTV archive could not be read.'));
+        }
+      }
+      if (sourceEnded) {
+        convert();
+        return;
+      }
+      source.on('data', function (data) {
+        if (finished) return;
+        append(data);
+      });
+      source.on('end', convert);
+      source.on('error', function (e) {
+        finish(netError('network', e.code || e.message));
+      });
+      source.on('close', function () {
+        if (!finished) finish(netError('network', 'The JTV ZIP download closed before it was complete.'));
+      });
+      source.resume();
+    }
+
     function startStream(first, sourceEnded) {
       if (finished || decided) return;
       decided = true;
       source.pause();
+
+      // Teleguide publishes JTV as a ZIP containing paired .PDT/.NDX files.
+      // Convert it to XMLTV here so the app can keep using its streaming parser
+      // and the same IndexedDB/last-good generation logic.
+      if (first.length >= 4 && first[0] === 0x50 && first[1] === 0x4b
+        && (first[2] === 0x03 || first[2] === 0x05 || first[2] === 0x07)) {
+        readJtvArchive(first, sourceEnded);
+        return;
+      }
 
       var pass = new PassThrough();
       var isGzip = first.length >= 2 && first[0] === 0x1f && first[1] === 0x8b;
