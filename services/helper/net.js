@@ -318,6 +318,7 @@ function fetchEpg(url, opts, onChunk, cb) {
     function readJtvArchive(first, sourceEnded) {
       var parts = [first];
       var total = first.length;
+      var archiveEnded = !!sourceEnded;
       function append(data) {
         total += data.length;
         if (total > maxBytes) {
@@ -344,12 +345,15 @@ function fetchEpg(url, opts, onChunk, cb) {
         if (finished) return;
         append(data);
       });
-      source.on('end', convert);
+      source.on('end', function () {
+        archiveEnded = true;
+        convert();
+      });
       source.on('error', function (e) {
         finish(netError('network', e.code || e.message));
       });
       source.on('close', function () {
-        if (!finished) finish(netError('network', 'The JTV ZIP download closed before it was complete.'));
+        if (!archiveEnded && !finished) finish(netError('network', 'The JTV ZIP download closed before it was complete.'));
       });
       source.resume();
     }
