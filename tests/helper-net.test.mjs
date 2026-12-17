@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
+import { build } from 'esbuild';
 
 const require = createRequire(import.meta.url);
 const { fetchEpg } = require('../services/helper/net.js');
@@ -83,5 +84,55 @@ test('reports unsuccessful HTTP responses', async () => {
       assert.equal(error.status, 503);
       return true;
     });
+  });
+});
+
+
+test('end-to-end: gzip download feeds the XMLTV parser in acknowledged chunks', async () => {
+  const bundled = await build({
+    entryPoints: ['src/catalog/xmltvStreamParser.ts'],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    target: 'node20',
+  });
+  const moduleUrl = 'data:text/javascript;base64,'
+    + Buffer.from(bundled.outputFiles[0].text).toString('base64');
+  const { XMLTVStreamParser } = await import(moduleUrl);
+  const xml = '<?xml version="1.0"?><tv>'
+    + '<channel id="kz"><display-name>Қазақстан</display-name></channel>'
+    + '<programme channel="kz" start="20261217130000 +0500" stop="20261217140000 +0500">'
+    + '<title>Жаңалықтар</title><desc>Тест</desc><category>Новости</category>'
+    + '</programme></tv>';
+  const compressed = zlib.gzipSync(Buffer.from(xml, 'utf8'));
+
+  await withServer((req, res) => {
+    // Deliberately use a .xml URL and no Content-Encoding header: some EPG
+    // providers publish a gzip file without advertising its compression.
+    res.write(compressed.subarray(0, 1));
+    setTimeout(() => res.end(compressed.subarray(1)), 10);
+  }, async (url) => {
+    const channels = [];
+    const programmes = [];
+    const parser = new XMLTVStreamParser({ nowMs: Date.UTC(2026, 11, 17, 12) }, {
+      channel: (id, item) => channels.push({ id, item }),
+      programme: (id, item) => programmes.push({ id, item }),
+      evict: () => assert.fail('Unexpected programme eviction'),
+    });
+    await download(url, { chunkChars: 11 }).then((text) => {
+      // This helper resolves to the decoded XML; feed it in pieces matching
+      // the app's streaming parser boundary conditions.
+      for (let i = 0; i < text.length; i += 11) parser.write(text.slice(i, i + 11));
+    });
+    parser.finish();
+    assert.equal(parser.stats.incomplete, false);
+    assert.equal(parser.stats.malformed, 0);
+    assert.equal(channels.length, 1);
+    assert.equal(channels[0].id, 'kz');
+    assert.equal(channels[0].item.name, 'Қазақстан');
+    assert.equal(programmes.length, 1);
+    assert.equal(programmes[0].item.title, 'Жаңалықтар');
+    assert.equal(programmes[0].item.category, 'Новости');
   });
 });
