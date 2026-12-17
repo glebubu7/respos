@@ -61,6 +61,31 @@ test('reports an error for a truncated gzip response', async () => {
   });
 });
 
+test('decompresses HTTP Content-Encoding gzip as well as gzip files without that header', async () => {
+  const xml = '<tv><channel id="encoded"><display-name>HTTP gzip</display-name></channel></tv>';
+  const compressed = zlib.gzipSync(Buffer.from(xml, 'utf8'));
+
+  await withServer((req, res) => {
+    res.writeHead(200, { 'Content-Encoding': 'gzip', 'Content-Type': 'application/xml' });
+    res.end(compressed);
+  }, async (url) => {
+    assert.equal(await download(url, { chunkChars: 13 }), xml);
+  });
+});
+
+test('rejects an HTTP response whose body is interrupted before completion', async () => {
+  await withServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/xml' });
+    res.write('<tv><channel id="cut">');
+    setTimeout(() => res.destroy(), 20);
+  }, async (url) => {
+    await assert.rejects(download(url), (error) => {
+      assert.equal(error.code, 'network');
+      return true;
+    });
+  });
+});
+
 test('enforces the decompressed EPG size limit', async () => {
   const xml = '<tv>' + 'x'.repeat(4096) + '</tv>';
 
