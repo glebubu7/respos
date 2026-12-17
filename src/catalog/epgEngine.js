@@ -8,7 +8,7 @@
  */
 import { openDb, transaction } from '../store/db.js';
 import { fetchEpg } from '../net/http.js';
-import { XmltvParser } from './xmltv.js';
+import { XMLTVStreamParser } from './xmltvStreamParser.ts';
 import { listEpgSources } from './epgSources.js';
 import { programmeWindow, programmesInRange } from './epgQuery.js';
 import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
@@ -214,42 +214,59 @@ export async function refreshEpgSource(sourceOrId) {
     }
   }
 
-  const parser = new XmltvParser({
-    onChannel(item) {
-      if (channelIds[item.id]) return;
+  const parser = new XMLTVStreamParser({}, {
+    channel(id, item) {
+      if (channelIds[id]) return;
       if (channelSequence >= MAX_CHANNELS) throw new Error('The EPG contains too many channels.');
-      channelIds[item.id] = true;
+      channelIds[id] = true;
       channelSequence += 1;
+      const names = [item.name].concat(item.aliases || []).filter(Boolean);
       channels.push({
-        id: channelRecordId(source.id, generation, item.id),
+        id: channelRecordId(source.id, generation, id),
         sourceId: source.id,
         generation,
-        channelId: item.id,
-        names: item.names || [],
+        channelId: id,
+        names: names.length ? names : [id],
         icon: item.icon || '',
       });
     },
-    onProgramme(item) {
+    programme(id, item) {
       if (programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes.');
       programmes.push({
-        ...item,
-        channelId: item.channel,
+        start: item.start.getTime(),
+        stop: item.stop.getTime(),
+        title: item.title || '',
+        description: item.description || '',
+        categories: item.category ? [item.category] : [],
+        icon: item.icon || '',
+        ...(item.catchupId ? { catchupId: item.catchupId } : {}),
+        channelId: id,
         id: programmeRecordId(source.id, generation, programmeSequence++),
         sourceId: source.id,
         generation,
       });
     },
+    // No programme ceiling is configured on the upstream parser, so eviction
+    // is not expected. Keep the contract explicit in case that changes.
+    evict() {
+      throw new Error('Unexpected EPG programme eviction.');
+    },
   });
 
   try {
     await fetchEpg(source.url, async (chunk) => {
-      parser.feed(chunk);
+      parser.write(chunk);
       // The helper pauses the HTTP stream until this callback resolves and
       // the client acknowledges the chunk. Only a small partial batch remains
       // in memory while IndexedDB commits complete batches.
       await flushPending(false);
     });
-    const counts = parser.finish();
+    parser.finish();
+    if (parser.stats.incomplete) throw new Error('The XMLTV document is incomplete.');
+    if (parser.stats.malformed) {
+      throw new Error('The XMLTV document contains malformed elements (' + parser.stats.malformed + ').');
+    }
+    const counts = { channels: channelSequence, programmes: programmeSequence };
     if (!counts.channels) throw new Error('The EPG file contains no valid channels.');
     await flushPending(true);
 

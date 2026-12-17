@@ -15,7 +15,7 @@
     "build:dev": "node build.mjs --dev",
     "watch": "node build.mjs --dev --watch",
     "serve": "node scripts/serve.mjs",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --loader ./tests/ts-loader.mjs --test tests/*.test.mjs",
     "countries": "node scripts/make-countries.mjs",
     "icons": "python3 scripts/make-icons.py",
     "package": "npm run build && ares-package dist services/helper -o out && node scripts/manifest.mjs",

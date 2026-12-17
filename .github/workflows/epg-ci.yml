@@ -1,0 +1,36 @@
+name: EPG integration checks
+
+on:
+  push:
+    branches: [integrate/epg-phone-setup]
+  pull_request:
+    branches: [integrate/epg-phone-setup]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run test suite
+        run: npm test
+      - name: Build and package webOS IPK for Chromium 53
+        run: npm run package
+      - name: Upload test IPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: respos-russian-epg-ipk
+          path: |
+            out/*.ipk
+            out/*.manifest.json
+          if-no-files-found: error
