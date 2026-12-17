@@ -334,7 +334,7 @@ function fetchEpg(url, opts, onChunk, cb) {
           parts = [];
           sendConvertedJtv(xml);
         } catch (e) {
-          finish(netError('network', e.message || 'The JTV archive could not be read.'));
+          finish(netError('format', e.message || 'The JTV archive could not be read.'));
         }
       }
       if (sourceEnded) {
