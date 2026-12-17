@@ -1,9 +1,9 @@
 {
-  "id": "io.github.glebubu7.respos.service",
+  "id": "io.github.pustal.prosperlgtv.service",
   "description": "Respos network helper and local phone setup",
   "services": [
     {
-      "name": "io.github.glebubu7.respos.service",
+      "name": "io.github.pustal.prosperlgtv.service",
       "description": "Downloads playlists, diagnoses streams and securely accepts local phone setup changes."
     }
   ]
