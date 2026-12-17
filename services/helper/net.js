@@ -14,6 +14,7 @@ var http = require('http');
 var https = require('https');
 var urlLib = require('url');
 var zlib = require('zlib');
+var convertJtvZip = require('./jtv').convertJtvZip;
 
 /** Maximum redirects followed for one request. */
 var MAX_REDIRECTS = 5;
@@ -85,6 +86,9 @@ function open(url, headers, timeoutMs, cb, redirects) {
       status: status,
       headers: res.headers,
       stream: stream,
+      // Keep the original IncomingMessage so callers can distinguish a clean
+      // HTTP message end from a socket that closed halfway through a body.
+      response: res,
       url: url,
       abort: function () { req.abort(); },
     });
@@ -259,15 +263,114 @@ function fetchEpg(url, opts, onChunk, cb) {
       stream.on('error', function (e) {
         finish(netError('network', e.code || e.message));
       });
+      // A readable can close without emitting 'end' (for example when the
+      // server drops a connection). Treat that as a failed transfer, never as
+      // a valid, shorter XML document.
+      stream.on('close', function () {
+        if (!ended && !finished) {
+          finish(netError('network', 'The EPG stream closed before it was complete.'));
+        }
+      });
+    }
+
+    // IncomingMessage emits 'aborted' for an interrupted HTTP body. The
+    // complete flag also catches a premature close on older Node/webOS builds.
+    if (res.response && typeof res.response.on === 'function') {
+      res.response.on('aborted', function () {
+        finish(netError('network', 'The EPG response was interrupted.'));
+      });
+      res.response.on('close', function () {
+        if (res.response.complete === false && !finished) {
+          finish(netError('network', 'The EPG response closed before it was complete.'));
+        }
+      });
     }
 
     var prefix = [];
     var prefixLength = 0;
 
+    function sendConvertedJtv(xml) {
+      if (xml.length > maxBytes) {
+        finish(netError('too-big', 'The converted JTV guide is too large.'));
+        return;
+      }
+      var offset = 0;
+      function sendNext() {
+        if (finished) return;
+        if (offset >= xml.length) {
+          finish(null);
+          return;
+        }
+        var chunk = xml.slice(offset, offset + chunkChars);
+        offset += chunk.length;
+        try {
+          onChunk(chunk, function (error) {
+            if (error) finish(error);
+            else sendNext();
+          });
+        } catch (e) {
+          finish(e);
+        }
+      }
+      sendNext();
+    }
+
+    function readJtvArchive(first, sourceEnded) {
+      var parts = [first];
+      var total = first.length;
+      var archiveEnded = !!sourceEnded;
+      function append(data) {
+        total += data.length;
+        if (total > maxBytes) {
+          finish(netError('too-big', 'The JTV ZIP archive is too large.'));
+          return;
+        }
+        parts.push(data);
+      }
+      function convert() {
+        if (finished) return;
+        try {
+          var xml = convertJtvZip(Buffer.concat(parts, total), { maxExpandedBytes: maxBytes });
+          parts = [];
+          sendConvertedJtv(xml);
+        } catch (e) {
+          finish(netError('format', e.message || 'The JTV archive could not be read.'));
+        }
+      }
+      if (sourceEnded) {
+        convert();
+        return;
+      }
+      source.on('data', function (data) {
+        if (finished) return;
+        append(data);
+      });
+      source.on('end', function () {
+        archiveEnded = true;
+        convert();
+      });
+      source.on('error', function (e) {
+        finish(netError('network', e.code || e.message));
+      });
+      source.on('close', function () {
+        if (!archiveEnded && !finished) finish(netError('network', 'The JTV ZIP download closed before it was complete.'));
+      });
+      source.resume();
+    }
+
     function startStream(first, sourceEnded) {
       if (finished || decided) return;
       decided = true;
       source.pause();
+
+      // Teleguide publishes JTV as a ZIP containing paired .PDT/.NDX files.
+      // Convert it to XMLTV here so the app can keep using its streaming parser
+      // and the same IndexedDB/last-good generation logic.
+      if (first.length >= 4 && first[0] === 0x50 && first[1] === 0x4b
+        && (first[2] === 0x03 || first[2] === 0x05 || first[2] === 0x07)) {
+        readJtvArchive(first, sourceEnded);
+        return;
+      }
 
       var pass = new PassThrough();
       var isGzip = first.length >= 2 && first[0] === 0x1f && first[1] === 0x8b;
@@ -283,7 +386,9 @@ function fetchEpg(url, opts, onChunk, cb) {
       if (finished || decided) return;
       prefix.push(data);
       prefixLength += data.length;
-      if (prefixLength < 2) return;
+      // Wait for four bytes so both gzip and ZIP signatures can be identified
+      // even when a network packet splits the archive signature.
+      if (prefixLength < 4) return;
 
       source.pause();
       source.removeListener('data', inspectPrefix);
