@@ -15,7 +15,14 @@ import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
 
 const BATCH_SIZE = 250;
 const MAX_CHANNELS = 100000;
-const MAX_PROGRAMMES = 1000000;
+const MAX_PROGRAMME_RECORDS = 1000000;
+// Bound each import so the active guide and its replacement can coexist on
+// low-storage webOS devices. The parser keeps the entries nearest to now.
+const MAX_STORED_PROGRAMMES = 40000;
+const MAX_TITLE_LENGTH = 240;
+const MAX_DESCRIPTION_LENGTH = 700;
+const MAX_CATEGORY_LENGTH = 100;
+const MAX_ICON_LENGTH = 400;
 let generationSequence = 0;
 
 function makeGeneration() {
@@ -149,6 +156,74 @@ async function activateGeneration(sourceId, generation, counts) {
   });
 }
 
+/**
+ * Remove generations left behind by interrupted imports. Only generations
+ * referenced by an active metadata pointer are retained; the last-good guide
+ * for every source is therefore protected.
+ */
+async function cleanupOrphanGenerations() {
+  const db = await openDb();
+  if (!db) throw new Error('IndexedDB is not available.');
+  const active = new Set();
+  await new Promise((resolve, reject) => {
+    let tx;
+    try {
+      tx = db.transaction('epgMeta', 'readonly');
+      const request = tx.objectStore('epgMeta').openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        const value = cursor.value;
+        if (value && typeof value.id === 'string' && value.id.indexOf('active:') === 0
+          && value.generation) active.add(value.generation);
+        cursor.continue();
+      };
+    } catch (error) { reject(error); return; }
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('Could not inspect EPG generations.'));
+    tx.onabort = () => reject(tx.error || new Error('Could not inspect EPG generations.'));
+  });
+
+  let removed = 0;
+  for (const storeName of ['epg', 'epgChannels']) {
+    await new Promise((resolve, reject) => {
+      let tx;
+      try {
+        tx = db.transaction(storeName, 'readwrite');
+        const request = tx.objectStore(storeName).index('generation').openCursor();
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          const generation = cursor.value && cursor.value.generation;
+          if (generation && !active.has(generation)) {
+            cursor.delete();
+            removed += 1;
+          }
+          cursor.continue();
+        };
+      } catch (error) { reject(error); return; }
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Could not clean orphan EPG data.'));
+      tx.onabort = () => reject(tx.error || new Error('Could not clean orphan EPG data.'));
+    });
+  }
+  return removed;
+}
+
+/** Delete programme rows evicted by the parser's bounded nearest-now window. */
+async function deleteProgrammeRecords(ids) {
+  const unique = Array.from(new Set(ids));
+  for (let offset = 0; offset < unique.length; offset += BATCH_SIZE) {
+    const batch = unique.slice(offset, offset + BATCH_SIZE);
+    const result = await transaction('epg', 'readwrite', (tx) => {
+      const store = tx.objectStore('epg');
+      batch.forEach((id) => store.delete(id));
+      return batch.length;
+    });
+    if (result !== batch.length) throw new Error('Could not compact EPG programme storage.');
+  }
+}
+
 /** Remove records from an older generation after the new one is active. */
 async function removeGeneration(sourceId, generation) {
   if (!generation) return;
@@ -190,11 +265,18 @@ export async function refreshEpgSource(sourceOrId) {
   if (!source || !source.id || !source.url) throw new Error('EPG source was not found.');
   if (source.enabled === false) throw new Error('This EPG source is disabled.');
 
+  // Recover space consumed by abandoned imports without touching any active
+  // last-good generation.
+  await cleanupOrphanGenerations().catch((error) => {
+    console.warn('EPG orphan cleanup skipped', error);
+  });
   const previous = await getMeta('active:' + source.id);
   const generation = makeGeneration();
   const channels = [];
   const programmes = [];
   const channelIds = Object.create(null);
+  const channelProgrammeIds = Object.create(null);
+  const evictedProgrammeIds = new Set();
   let channelSequence = 0;
   let programmeSequence = 0;
 
@@ -206,14 +288,15 @@ export async function refreshEpgSource(sourceOrId) {
       }
     }
     while (programmes.length >= BATCH_SIZE || (force && programmes.length)) {
-      const batch = programmes.splice(0, BATCH_SIZE);
-      if (!await putBatch('epg', batch)) {
+      const batch = programmes.splice(0, BATCH_SIZE)
+        .filter((record) => !evictedProgrammeIds.has(record.id));
+      if (batch.length && !await putBatch('epg', batch)) {
         throw new Error('Could not save EPG programme data.');
       }
     }
   }
 
-  const parser = new XMLTVStreamParser({}, {
+  const parser = new XMLTVStreamParser({ maxProgrammes: MAX_STORED_PROGRAMMES }, {
     channel(id, item) {
       if (channelIds[id]) return;
       if (channelSequence >= MAX_CHANNELS) throw new Error('The EPG contains too many channels.');
@@ -230,25 +313,37 @@ export async function refreshEpgSource(sourceOrId) {
       });
     },
     programme(id, item) {
-      if (programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes.');
-      programmes.push({
+      if (programmeSequence >= MAX_PROGRAMME_RECORDS) {
+        throw new Error('The EPG feed is changing too many programmes to store safely.');
+      }
+      const recordId = programmeRecordId(source.id, generation, programmeSequence++);
+      const channelRecords = channelProgrammeIds[id] || (channelProgrammeIds[id] = []);
+      channelRecords.push(recordId);
+      const record = {
         start: item.start.getTime(),
         stop: item.stop.getTime(),
-        title: item.title || '',
-        description: item.description || '',
-        categories: item.category ? [item.category] : [],
-        icon: item.icon || '',
-        ...(item.catchupId ? { catchupId: item.catchupId } : {}),
+        title: String(item.title || '').slice(0, MAX_TITLE_LENGTH),
         channelId: id,
-        id: programmeRecordId(source.id, generation, programmeSequence++),
+        id: recordId,
         sourceId: source.id,
         generation,
-      });
+      };
+      const description = String(item.description || '').slice(0, MAX_DESCRIPTION_LENGTH);
+      const category = String(item.category || '').slice(0, MAX_CATEGORY_LENGTH);
+      const icon = String(item.icon || '').slice(0, MAX_ICON_LENGTH);
+      if (description) record.description = description;
+      if (category) record.category = category;
+      if (icon) record.icon = icon;
+      if (item.catchupId) record.catchupId = String(item.catchupId).slice(0, 300);
+      programmes.push(record);
     },
-    // No programme ceiling is configured on the upstream parser, so eviction
-    // is not expected. Keep the contract explicit in case that changes.
-    evict() {
-      throw new Error('Unexpected EPG programme eviction.');
+    // The parser reports the original per-channel position of an entry that
+    // was already sent to IndexedDB. Mark it for deletion; pending batches are
+    // filtered before commit and committed rows are deleted before activation.
+    evict(id, position) {
+      const channelRecords = channelProgrammeIds[id];
+      const recordId = channelRecords && channelRecords[position];
+      if (recordId) evictedProgrammeIds.add(recordId);
     },
   });
 
@@ -268,6 +363,7 @@ export async function refreshEpgSource(sourceOrId) {
     const counts = { channels: channelSequence, programmes: programmeSequence };
     if (!counts.channels) throw new Error('The EPG file contains no valid channels.');
     await flushPending(true);
+    if (evictedProgrammeIds.size) await deleteProgrammeRecords(Array.from(evictedProgrammeIds));
 
     await activateGeneration(source.id, generation, counts);
     if (previous && previous.generation !== generation) {
