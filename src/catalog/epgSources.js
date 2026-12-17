@@ -5,13 +5,29 @@
  */
 
 const STORAGE_KEY = 'respos.epgSources.v1';
-const DEFAULT_SOURCES = [{
-  id: 'epg-default-programtv',
-  kind: 'manual',
-  name: 'ProgramTV',
-  url: 'http://programtv.ru/xmltv.xml.gz',
-  enabled: true,
-}];
+const DEFAULT_SOURCES = [
+  {
+    id: 'epg-default-programtv',
+    kind: 'manual',
+    name: 'ProgramTV',
+    url: 'http://programtv.ru/xmltv.xml.gz',
+    enabled: true,
+  },
+  {
+    id: 'epg-default-epgone',
+    kind: 'manual',
+    name: 'EPG.one',
+    url: 'http://cdn.epg.one/epg.xml.gz',
+    enabled: true,
+  },
+  {
+    id: 'epg-default-teleguide',
+    kind: 'manual',
+    name: 'Teleguide JTV',
+    url: 'http://www.teleguide.info/download/new3/jtv.zip',
+    enabled: true,
+  },
+];
 
 function load() {
   try {
