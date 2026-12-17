@@ -278,7 +278,7 @@ export class ChannelGrid {
             this.epgWindows.set(key, data || null);
             if (view === this.epgView && this.items[index] && this.items[index].k === key) this.paintEpgLabel(index, key);
           })
-          .catch(() => { this.epgWindows.set(key, null); })
+          .catch(() => { /* A failed read is not cached; a later viewport visit may retry. */ })
           .finally(() => { this.epgPending.delete(key); });
         this.epgPending.set(key, task);
         return task;

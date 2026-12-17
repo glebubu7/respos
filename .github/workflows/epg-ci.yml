@@ -4,7 +4,7 @@ on:
   push:
     branches: [integrate/epg-phone-setup]
   pull_request:
-    branches: [integrate/epg-phone-setup]
+    branches: [feature/phone-setup]
 
 permissions:
   contents: read
