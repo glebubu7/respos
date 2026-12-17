@@ -386,7 +386,9 @@ function fetchEpg(url, opts, onChunk, cb) {
       if (finished || decided) return;
       prefix.push(data);
       prefixLength += data.length;
-      if (prefixLength < 2) return;
+      // Wait for four bytes so both gzip and ZIP signatures can be identified
+      // even when a network packet splits the archive signature.
+      if (prefixLength < 4) return;
 
       source.pause();
       source.removeListener('data', inspectPrefix);
