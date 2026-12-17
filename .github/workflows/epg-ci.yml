@@ -2,7 +2,7 @@ name: EPG integration checks
 
 on:
   push:
-    branches: [integrate/epg-phone-setup]
+    branches: [integrate/epg-phone-setup, fix/epg-working]
   pull_request:
     branches: [feature/phone-setup]
 
