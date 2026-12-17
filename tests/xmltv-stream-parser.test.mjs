@@ -86,3 +86,28 @@ test('reports malformed programme records instead of silently accepting them', (
   assert.equal(parser.stats.incomplete, false);
   assert.equal(parser.stats.malformed, 1);
 });
+
+
+test('keeps programmes nearest to now when the storage ceiling is reached', () => {
+  const events = [];
+  const xml = '<tv><channel id="news"><display-name>News</display-name></channel>'
+    + '<programme channel="news" start="20261217150000 +0500" stop="20261217160000 +0500">'
+    + '<title>Later</title></programme>'
+    + '<programme channel="news" start="20261217130000 +0500" stop="20261217140000 +0500">'
+    + '<title>Sooner</title></programme></tv>';
+  const parser = new XMLTVStreamParser({ nowMs: NOW, maxProgrammes: 1 }, {
+    channel: () => {},
+    programme: (id, item) => events.push({ type: 'programme', id, title: item.title }),
+    evict: (id, position) => events.push({ type: 'evict', id, position }),
+  });
+  parser.write(xml);
+  parser.finish();
+
+  assert.equal(parser.stats.programmesKept, 1);
+  assert.equal(parser.stats.droppedBudget, 1);
+  assert.deepEqual(events, [
+    { type: 'programme', id: 'news', title: 'Later' },
+    { type: 'evict', id: 'news', position: 0 },
+    { type: 'programme', id: 'news', title: 'Sooner' },
+  ]);
+});
