@@ -16,6 +16,13 @@ import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
 const BATCH_SIZE = 250;
 const MAX_CHANNELS = 100000;
 const MAX_PROGRAMMES = 1000000;
+// Keep the guide deliberately small for webOS TVs with limited flash storage.
+// A short past window preserves the currently airing programme; seven days
+// ahead is enough for normal EPG browsing without storing months of XMLTV data.
+const EPG_PAST_WINDOW_MS = 24 * 60 * 60 * 1000;
+const EPG_FUTURE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_TITLE_LENGTH = 300;
+const MAX_DESCRIPTION_LENGTH = 1200;
 let generationSequence = 0;
 const sourceErrors = Object.create(null);
 
@@ -231,20 +238,33 @@ export async function refreshEpgSource(sourceOrId) {
       });
     },
     programme(id, item) {
+      const start = item.start.getTime();
+      const stop = item.stop.getTime();
+      const now = Date.now();
+
+      // Do not persist the full multi-week/month XMLTV archive. This is the
+      // main protection against QuotaExceededError on TVs with small storage.
+      if (stop < now - EPG_PAST_WINDOW_MS || start > now + EPG_FUTURE_WINDOW_MS) return;
+
       if (programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes.');
-      programmes.push({
-        start: item.start.getTime(),
-        stop: item.stop.getTime(),
-        title: item.title || '',
-        description: item.description || '',
-        categories: item.category ? [item.category] : [],
-        icon: item.icon || '',
-        ...(item.catchupId ? { catchupId: item.catchupId } : {}),
+      const title = String(item.title || '').slice(0, MAX_TITLE_LENGTH);
+      const description = String(item.description || '').slice(0, MAX_DESCRIPTION_LENGTH);
+      const record = {
+        start,
+        stop,
+        title,
         channelId: id,
         id: programmeRecordId(source.id, generation, programmeSequence++),
         sourceId: source.id,
         generation,
-      });
+      };
+      // Omit empty/optional fields instead of storing redundant empty strings
+      // and arrays on every programme record.
+      if (description) record.description = description;
+      if (item.category) record.categories = [String(item.category).slice(0, 120)];
+      if (item.icon) record.icon = String(item.icon).slice(0, 500);
+      if (item.catchupId) record.catchupId = item.catchupId;
+      programmes.push(record);
     },
     // No programme ceiling is configured on the upstream parser, so eviction
     // is not expected. Keep the contract explicit in case that changes.
