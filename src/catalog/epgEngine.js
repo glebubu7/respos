@@ -262,6 +262,9 @@ export async function refreshEpgSource(sourceOrId) {
     });
     parser.finish();
     if (parser.stats.incomplete) throw new Error('The XMLTV document is incomplete.');
+    if (parser.stats.malformed) {
+      throw new Error('The XMLTV document contains malformed elements (' + parser.stats.malformed + ').');
+    }
     const counts = { channels: channelSequence, programmes: programmeSequence };
     if (!counts.channels) throw new Error('The EPG file contains no valid channels.');
     await flushPending(true);
