@@ -120,10 +120,15 @@ test('end-to-end: gzip download feeds the XMLTV parser in acknowledged chunks', 
       programme: (id, item) => programmes.push({ id, item }),
       evict: () => assert.fail('Unexpected programme eviction'),
     });
-    await download(url, { chunkChars: 11 }).then((text) => {
-      // This helper resolves to the decoded XML; feed it in pieces matching
-      // the app's streaming parser boundary conditions.
-      for (let i = 0; i < text.length; i += 11) parser.write(text.slice(i, i + 11));
+    await new Promise((resolve, reject) => {
+      fetchEpg(url, { chunkChars: 11 }, (chunk, resume) => {
+        try {
+          parser.write(chunk);
+          resume();
+        } catch (error) {
+          resume(error);
+        }
+      }, (error) => error ? reject(error) : resolve());
     });
     parser.finish();
     assert.equal(parser.stats.incomplete, false);
