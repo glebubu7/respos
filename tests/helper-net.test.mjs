@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 
 const require = createRequire(import.meta.url);
 const { fetchEpg } = require('../services/helper/net.js');
-const { convertJtvZip } = require('../services/helper/jtv.js');
+const { convertJtvZip, readZipEntries, parsePdt, parseNdx } = require('../services/helper/jtv.js');
 
 async function withServer(handler, run) {
   const server = http.createServer(handler);
@@ -93,7 +93,13 @@ function makeJtvArchive() {
 }
 
 test('converts a Teleguide JTV ZIP archive into XMLTV', () => {
-  const xml = convertJtvZip(makeJtvArchive());
+  const archive = makeJtvArchive();
+  const entries = readZipEntries(archive, {});
+  assert.deepEqual(Object.keys(entries).sort(), ['test channel.ndx', 'test channel.pdt']);
+  const titles = parsePdt(entries['test channel.pdt'].data);
+  assert.equal(titles[26], 'Новости');
+  assert.equal(parseNdx(entries['test channel.ndx'].data, titles).length, 1);
+  const xml = convertJtvZip(archive);
   assert.ok(xml.includes('<display-name>Test channel</display-name>'));
   assert.ok(xml.includes('start="20261217130000 +0300"'));
   assert.ok(xml.includes('<title>Новости</title>'));
