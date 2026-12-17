@@ -197,21 +197,24 @@ function crc32(buffer) {
 }
 
 function decodeCodepage(buffer, codepage) {
+  if (codepage === 'utf8') return buffer.toString('utf8');
   var cp1251 = '\u0402\u0403\u201A\u0453\u201E\u2026\u2020\u2021\u20AC\u2030\u0409\u2039\u040A\u040C\u040B\u040F\u0452\u2018\u2019\u201C\u201D\u2022\u2013\u2014\uFFFD\u2122\u0459\u203A\u045A\u045C\u045B\u045F';
   var cp866 = 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюяЁёЄєЇїЎў°∙·√№¤■ ';
   var out = '';
   for (var i = 0; i < buffer.length; i++) {
     var b = buffer[i];
     if (b < 128) out += String.fromCharCode(b);
-    else if (codepage === 'utf8') out += buffer.toString('utf8');
     else if (codepage === 'cp1251') {
-      if (b < 192) out += cp1251.charAt(b - 128) || String.fromCharCode(b);
+      var cp1251Tail = '\u00a0ЎўЈ¤Ґ¦§Ё©Є«¬\u00ad®Ї°±Ііґµ¶·ё№є»јЅѕї';
+      if (b < 160) out += cp1251.charAt(b - 128) || String.fromCharCode(b);
+      else if (b < 192) out += cp1251Tail.charAt(b - 160) || String.fromCharCode(b);
       else out += String.fromCharCode(0x0410 + b - 192);
     } else {
-      if (b < 0xB0) out += cp866.charAt(b - 128) || String.fromCharCode(b);
-      else if (b < 0xF0) out += String.fromCharCode(0x0410 + b - 0xB0);
-      else if (b < 0xF8) out += 'рстуфхцч'.charAt(b - 0xF0);
-      else out += ['Ё','ё','Є','є','Ї','ї','Ў','ў'][b - 0xF8] || String.fromCharCode(b);
+      if (b < 0xA0) out += String.fromCharCode(0x0410 + b - 0x80);
+      else if (b < 0xB0) out += String.fromCharCode(0x0420 + b - 0xA0);
+      else if (b < 0xE0) out += '░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌'.charAt(b - 0xB0) || ' ';
+      else if (b < 0xF0) out += String.fromCharCode(0x0440 + b - 0xE0);
+      else out += ['Ё','ё','Є','є','Ї','ї','Ў','ў'][b - 0xF0] || String.fromCharCode(b);
     }
   }
   return out;
@@ -346,7 +349,7 @@ function extractZipXml(archive, maxBytes) {
           + String(d.getUTCDate()).padStart(2, '0')
           + String(d.getUTCHours()).padStart(2, '0')
           + String(d.getUTCMinutes()).padStart(2, '0')
-          + String(d.getUTCSeconds()).padStart(2, '0') + ' +0000';
+          + String(d.getUTCSeconds()).padStart(2, '0') + ' +0300';
       }
       programmesXml += '<programme channel="' + channelNumber + '" start="' + stamp(row.start)
         + '" stop="' + stamp(stopMs) + '"><title>' + xmlEscape(row.title) + '</title></programme>';
