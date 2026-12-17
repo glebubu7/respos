@@ -76,8 +76,8 @@ function makeDeflatedZip(entries) {
 function makeJtvArchive() {
   const pdt = Buffer.concat([
     Buffer.from('JTV 3.x TV Program Data\\n\\n\\n', 'binary'),
-    Buffer.from([4, 0]),
-    Buffer.from('News', 'ascii'),
+    Buffer.from([7, 0]),
+    Buffer.from([0xCD, 0xEE, 0xE2, 0xEE, 0xF1, 0xF2, 0xE8]),
   ]);
   const ndx = Buffer.alloc(14);
   ndx.writeUInt16LE(1, 0);
@@ -96,7 +96,7 @@ test('converts a Teleguide JTV ZIP archive into XMLTV', () => {
   const xml = convertJtvZip(makeJtvArchive());
   assert.ok(xml.includes('<display-name>Test channel</display-name>'));
   assert.ok(xml.includes('start="20261217130000 +0300"'));
-  assert.ok(xml.includes('<title>News</title>'));
+  assert.ok(xml.includes('<title>Новости</title>'));
   assert.ok(xml.endsWith('</tv>'));
 });
 
