@@ -24,6 +24,8 @@ const MAX_DESCRIPTION_LENGTH = 700;
 const MAX_CATEGORY_LENGTH = 100;
 const MAX_ICON_LENGTH = 400;
 let generationSequence = 0;
+// Protect imports currently being written from orphan cleanup in another refresh.
+const pendingGenerations = new Set();
 
 function makeGeneration() {
   generationSequence += 1;
@@ -205,7 +207,7 @@ async function cleanupOrphanGenerations() {
           const cursor = request.result;
           if (!cursor) return;
           const generation = cursor.value && cursor.value.generation;
-          if (generation && !active.has(generation)) {
+          if (generation && !active.has(generation) && !pendingGenerations.has(generation)) {
             cursor.delete();
             removed += 1;
           }
@@ -282,6 +284,7 @@ export async function refreshEpgSource(sourceOrId) {
   });
   const previous = await getMeta('active:' + source.id);
   const generation = makeGeneration();
+  pendingGenerations.add(generation);
   const channels = [];
   const programmes = [];
   const channelIds = Object.create(null);
@@ -370,7 +373,7 @@ export async function refreshEpgSource(sourceOrId) {
     if (parser.stats.malformed) {
       throw new Error('The XMLTV document contains malformed elements (' + parser.stats.malformed + ').');
     }
-    const counts = { channels: channelSequence, programmes: programmeSequence };
+    const counts = { channels: channelSequence, programmes: parser.stats.programmesKept };
     if (!counts.channels) throw new Error('The EPG file contains no valid channels.');
     await flushPending(true);
     if (evictedProgrammeIds.size) await deleteProgrammeRecords(Array.from(evictedProgrammeIds));
@@ -382,6 +385,7 @@ export async function refreshEpgSource(sourceOrId) {
       removeGeneration(source.id, previous.generation).catch(() => {});
     }
 
+    pendingGenerations.delete(generation);
     return {
       sourceId: source.id,
       generation,
@@ -393,6 +397,7 @@ export async function refreshEpgSource(sourceOrId) {
     // Remove an incomplete, never-activated generation. The previous active
     // generation pointer is untouched, so existing guide data remains usable.
     await removeGeneration(source.id, generation);
+    pendingGenerations.delete(generation);
     throw error;
   }
 }
