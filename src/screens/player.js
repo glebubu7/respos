@@ -154,6 +154,9 @@ export class PlayerScreen extends Screen {
     this.hideError();
     this.attempts = [];
     this.tried = new Set();
+    this.retryCounts = new Map();
+    this.recovered = false;
+    this.clearTimer('retry');
 
     if (ch.available === false || !Array.isArray(ch.s) || !ch.s.length) {
       this.forcedStream = null;
@@ -201,7 +204,8 @@ export class PlayerScreen extends Screen {
     this.streamIndex = i;
     this.tried.add(i);
     this.tuned = false;
-    this.recovered = false;
+    // Recovery is reset per channel, not per stream load; otherwise a stalled
+    // stream can trigger an endless reload loop.
     this.clearTimer('stall');
     this.showTuning(true);
     this.bufferEl.classList.remove('visible');
@@ -283,6 +287,22 @@ export class PlayerScreen extends Screen {
     this.clearTimer('tune');
     this.clearTimer('stall');
     this.attempts.push({ stream: this.streamIndex, reason, code });
+
+    // Public IPTV URLs can fail transiently. Retry the same URL twice before
+    // marking it bad or moving to another playlist entry.
+    const retryable = reason === 'network' || reason === 'timeout';
+    const retryCount = this.retryCounts && this.retryCounts.get(this.streamIndex) || 0;
+    if (retryable && retryCount < 2) {
+      const failedStream = this.streamIndex;
+      this.retryCounts.set(failedStream, retryCount + 1);
+      this.showTuning(true);
+      this.bufferEl.classList.remove('visible');
+      this.setTimer('retry', 1200 * (retryCount + 1), () => {
+        if (this.channel() === ch && !this.errorShown) this.tuneStream(failedStream);
+      });
+      return;
+    }
+
     const streams = Array.isArray(ch.s) ? ch.s : [];
     let next = -1;
     for (let i = 0; i < streams.length; i += 1) {
@@ -570,7 +590,7 @@ export class PlayerScreen extends Screen {
     const actions = h('div', { class: 'dialog-actions' }, [
       h('div', {
         class: 'button focusable', 'data-autofocus': true,
-        onSelect: () => this.tuneChannel(),
+        onSelect: () => this.retryCurrentChannel(),
       }, [icon('refresh'), 'Try again']),
       this.list.length > 1 ? h('div', { class: 'button focusable', onSelect: () => this.zap(1) }, 'Next channel') : null,
       h('div', { class: 'button ghost focusable', onSelect: () => this.router.back() }, 'Back to list'),
@@ -594,6 +614,31 @@ export class PlayerScreen extends Screen {
       msg.textContent = result.message;
       notes.innerHTML = '';
       for (const n of result.notes) notes.appendChild(h('p', null, n));
+    });
+  }
+
+  /** Restarts the selected channel from a clean media-element state. */
+  retryCurrentChannel() {
+    const ch = this.channel();
+    if (!ch) return;
+    this.hideError();
+    this.clearTimer('tune');
+    this.clearTimer('stall');
+    this.clearTimer('retry');
+    this.clearTimer('zap');
+    this.gen += 1;
+    this.errorShown = false;
+    this.attempts = [];
+    this.tried = new Set();
+    this.retryCounts = new Map();
+    this.recovered = false;
+    this.tuned = false;
+    this.stopVideo();
+    this.bufferEl.classList.remove('visible');
+    this.showTuning(true);
+    // Let webOS Chromium release the previous decoder before reusing the URL.
+    this.setTimer('retry', 350, () => {
+      if (this.channel() === ch && !this.errorShown) this.tuneChannel();
     });
   }
 
