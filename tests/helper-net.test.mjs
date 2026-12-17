@@ -75,7 +75,7 @@ function makeDeflatedZip(entries) {
 
 function makeJtvArchive() {
   const pdt = Buffer.concat([
-    Buffer.from('JTV 3.x TV Program Data\\n\\n\\n', 'binary'),
+    Buffer.from('JTV 3.x TV Program Data\n\n\n', 'binary'),
     Buffer.from([7, 0]),
     Buffer.from([0xCD, 0xEE, 0xE2, 0xEE, 0xF1, 0xF2, 0xE8]),
   ]);
