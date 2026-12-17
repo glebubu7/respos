@@ -5,12 +5,26 @@
  */
 
 const STORAGE_KEY = 'respos.epgSources.v1';
+const DEFAULT_SOURCES = [{
+  id: 'epg-default-programtv',
+  kind: 'manual',
+  name: 'ProgramTV',
+  url: 'http://programtv.ru/xmltv.xml.gz',
+  enabled: true,
+}];
 
 function load() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed && Array.isArray(parsed.list)) return parsed.list;
+    if (parsed && Array.isArray(parsed.list)) {
+      const list = parsed.list.slice();
+      DEFAULT_SOURCES.forEach((item) => {
+        if (!list.some((source) => source.url === item.url)) list.push({ ...item });
+      });
+      return list;
+    }
+    return DEFAULT_SOURCES.map((item) => ({ ...item }));
   } catch (e) {
     // Use an empty list when storage is unavailable or corrupted.
   }
