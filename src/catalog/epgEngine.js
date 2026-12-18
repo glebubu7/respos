@@ -205,7 +205,7 @@ export async function refreshEpgSource(sourceOrId, onProgress) {
       // The helper pauses the network stream until the compact file batch is committed.
       await flushPending(false);
     }, (transfer) => {
-      const progress = { sourceId: source.id, name: source.name, stage: 'download', loadedBytes: transfer.loadedBytes || 0, totalBytes: transfer.totalBytes || 0 };
+      const progress = { sourceId: source.id, name: source.name, stage: transfer.stage || 'download', loadedBytes: transfer.loadedBytes || 0, totalBytes: transfer.totalBytes || 0 };
       emitEpgProgress(progress);
       if (typeof onProgress === 'function') onProgress(progress);
     });
