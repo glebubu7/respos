@@ -1,0 +1,229 @@
+/**
+ * Persistent, generation-based EPG file store for the webOS helper service.
+ * Uses only callback APIs supported by the Node.js 0.10 runtime on webOS 1/2.
+ */
+'use strict';
+
+var fs = require('fs');
+var path = require('path');
+
+var ROOT = '/media/internal/respos-epg';
+
+function storeError(message, code) {
+  var err = new Error(message);
+  err.code = code || 'storage';
+  return err;
+}
+
+function key(value) {
+  return new Buffer(String(value || ''), 'utf8').toString('hex');
+}
+
+function sourceDir(sourceId) {
+  return path.join(ROOT, key(sourceId));
+}
+
+function stageDir(sourceId, generation) {
+  return path.join(sourceDir(sourceId), 'staging-' + key(generation));
+}
+
+function generationDir(sourceId, generation) {
+  return path.join(sourceDir(sourceId), key(generation));
+}
+
+function mkdirp(dir, cb) {
+  fs.mkdir(dir, function (err) {
+    if (!err || err.code === 'EEXIST') { cb(null); return; }
+    if (err.code !== 'ENOENT') { cb(err); return; }
+    var parent = path.dirname(dir);
+    if (parent === dir) { cb(err); return; }
+    mkdirp(parent, function (parentErr) {
+      if (parentErr) { cb(parentErr); return; }
+      fs.mkdir(dir, function (again) {
+        cb(!again || again.code === 'EEXIST' ? null : again);
+      });
+    });
+  });
+}
+
+function removeTree(dir, cb) {
+  fs.readdir(dir, function (err, names) {
+    if (err) {
+      if (err.code === 'ENOENT') { cb(null); return; }
+      cb(err);
+      return;
+    }
+    var index = 0;
+    function next(error) {
+      if (error) { cb(error); return; }
+      if (index >= names.length) {
+        fs.rmdir(dir, function (removeErr) {
+          cb(removeErr && removeErr.code !== 'ENOENT' ? removeErr : null);
+        });
+        return;
+      }
+      var item = path.join(dir, names[index++]);
+      fs.stat(item, function (statErr, stat) {
+        if (statErr) { next(statErr.code === 'ENOENT' ? null : statErr); return; }
+        if (stat.isDirectory()) removeTree(item, next);
+        else fs.unlink(item, function (unlinkErr) {
+          next(unlinkErr && unlinkErr.code !== 'ENOENT' ? unlinkErr : null);
+        });
+      });
+    }
+    next(null);
+  });
+}
+
+function writeJsonAtomic(file, value, cb) {
+  var temp = file + '.tmp';
+  fs.writeFile(temp, JSON.stringify(value), 'utf8', function (err) {
+    if (err) { cb(err); return; }
+    fs.rename(temp, file, cb);
+  });
+}
+
+function appendLines(file, records, cb) {
+  if (!records.length) { cb(null); return; }
+  var text = '';
+  for (var i = 0; i < records.length; i++) {
+    text += JSON.stringify(records[i]) + '\n';
+  }
+  fs.appendFile(file, text, 'utf8', cb);
+}
+
+function parseLines(text) {
+  var lines = String(text || '').split('\n');
+  var result = [];
+  for (var i = 0; i < lines.length; i++) {
+    if (!lines[i]) continue;
+    try { result.push(JSON.parse(lines[i])); } catch (e) {
+      throw storeError('The saved EPG file is damaged.', 'corrupt');
+    }
+  }
+  return result;
+}
+
+function begin(sourceId, generation, cb) {
+  if (!sourceId || !generation) { cb(storeError('EPG source and generation are required.', 'params')); return; }
+  var dir = stageDir(sourceId, generation);
+  mkdirp(path.join(dir, 'programmes'), function (err) {
+    if (err) { cb(err); return; }
+    fs.writeFile(path.join(dir, 'channels.jsonl'), '', 'utf8', function (writeErr) {
+      cb(writeErr || null);
+    });
+  });
+}
+
+function writeChannels(sourceId, generation, records, cb) {
+  var dir = stageDir(sourceId, generation);
+  appendLines(path.join(dir, 'channels.jsonl'), records || [], cb);
+}
+
+function writeProgrammes(sourceId, generation, records, cb) {
+  var base = path.join(stageDir(sourceId, generation), 'programmes');
+  var groups = Object.create(null);
+  var ids = [];
+  (records || []).forEach(function (record) {
+    if (!record || !record.channelId) return;
+    var id = key(record.channelId);
+    if (!groups[id]) { groups[id] = []; ids.push(id); }
+    groups[id].push(record);
+  });
+  var index = 0;
+  function next(err) {
+    if (err) { cb(err); return; }
+    if (index >= ids.length) { cb(null); return; }
+    var id = ids[index++];
+    appendLines(path.join(base, id + '.jsonl'), groups[id], next);
+  }
+  next(null);
+}
+
+function commit(sourceId, generation, counts, cb) {
+  var source = sourceDir(sourceId);
+  var stage = stageDir(sourceId, generation);
+  var finalDir = generationDir(sourceId, generation);
+  var updatedAt = Date.now();
+  var manifest = {
+    sourceId: sourceId,
+    generation: generation,
+    updatedAt: updatedAt,
+    channels: Number(counts.channels) || 0,
+    programmes: Number(counts.programmes) || 0
+  };
+  if (!manifest.channels || !manifest.programmes) {
+    cb(storeError('The EPG generation is empty and cannot be activated.', 'empty'));
+    return;
+  }
+  writeJsonAtomic(path.join(stage, 'manifest.json'), manifest, function (manifestErr) {
+    if (manifestErr) { cb(manifestErr); return; }
+    fs.rename(stage, finalDir, function (renameErr) {
+      if (renameErr) { cb(renameErr); return; }
+      writeJsonAtomic(path.join(source, 'active.json'), manifest, function (activeErr) {
+        if (activeErr) {
+          removeTree(finalDir, function () { cb(activeErr); });
+          return;
+        }
+        cb(null, manifest);
+      });
+    });
+  });
+}
+
+function abort(sourceId, generation, cb) {
+  removeTree(stageDir(sourceId, generation), cb);
+}
+
+function getStatus(sourceId, cb) {
+  fs.readFile(path.join(sourceDir(sourceId), 'active.json'), 'utf8', function (err, text) {
+    if (err) {
+      if (err.code === 'ENOENT') { cb(null, null); return; }
+      cb(err);
+      return;
+    }
+    try { cb(null, JSON.parse(text)); } catch (e) { cb(storeError('EPG status file is damaged.', 'corrupt')); }
+  });
+}
+
+function getChannels(sourceId, cb) {
+  getStatus(sourceId, function (statusErr, status) {
+    if (statusErr || !status) { cb(statusErr, []); return; }
+    var file = path.join(generationDir(sourceId, status.generation), 'channels.jsonl');
+    fs.readFile(file, 'utf8', function (err, text) {
+      if (err) { cb(err); return; }
+      try { cb(null, parseLines(text)); } catch (e) { cb(e); }
+    });
+  });
+}
+
+function getProgrammes(sourceId, channelId, cb) {
+  getStatus(sourceId, function (statusErr, status) {
+    if (statusErr || !status) { cb(statusErr, []); return; }
+    var file = path.join(generationDir(sourceId, status.generation), 'programmes', key(channelId) + '.jsonl');
+    fs.readFile(file, 'utf8', function (err, text) {
+      if (err) {
+        if (err.code === 'ENOENT') { cb(null, []); return; }
+        cb(err);
+        return;
+      }
+      try { cb(null, parseLines(text)); } catch (e) { cb(e); }
+    });
+  });
+}
+
+function removeSource(sourceId, cb) {
+  removeTree(sourceDir(sourceId), cb);
+}
+
+module.exports = {
+  begin: begin,
+  writeChannels: writeChannels,
+  writeProgrammes: writeProgrammes,
+  commit: commit,
+  abort: abort,
+  getStatus: getStatus,
+  getChannels: getChannels,
+  getProgrammes: getProgrammes,
+  removeSource: removeSource
+};
