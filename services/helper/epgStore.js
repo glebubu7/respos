@@ -156,16 +156,27 @@ function commit(sourceId, generation, counts, cb) {
     cb(storeError('The EPG generation is empty and cannot be activated.', 'empty'));
     return;
   }
-  writeJsonAtomic(path.join(stage, 'manifest.json'), manifest, function (manifestErr) {
-    if (manifestErr) { cb(manifestErr); return; }
-    fs.rename(stage, finalDir, function (renameErr) {
-      if (renameErr) { cb(renameErr); return; }
-      writeJsonAtomic(path.join(source, 'active.json'), manifest, function (activeErr) {
-        if (activeErr) {
-          removeTree(finalDir, function () { cb(activeErr); });
-          return;
-        }
-        cb(null, manifest);
+  getStatus(sourceId, function (oldErr, previous) {
+    if (oldErr) { cb(oldErr); return; }
+    writeJsonAtomic(path.join(stage, 'manifest.json'), manifest, function (manifestErr) {
+      if (manifestErr) { cb(manifestErr); return; }
+      fs.rename(stage, finalDir, function (renameErr) {
+        if (renameErr) { cb(renameErr); return; }
+        writeJsonAtomic(path.join(source, 'active.json'), manifest, function (activeErr) {
+          if (activeErr) {
+            removeTree(finalDir, function () { cb(activeErr); });
+            return;
+          }
+          // The active pointer is now safely switched. Reclaim only the
+          // previous generation, never before the new one is committed.
+          if (previous && previous.generation && previous.generation !== generation) {
+            removeTree(generationDir(sourceId, previous.generation), function () {
+              cb(null, manifest);
+            });
+          } else {
+            cb(null, manifest);
+          }
+        });
       });
     });
   });
