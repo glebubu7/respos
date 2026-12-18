@@ -1449,3 +1449,45 @@ body.no-sidebar .content {
   min-height: 1.5rem;
   color: var(--signal, #42d6a4);
 }
+
+/* Live EPG download and import progress */
+.epg-import-panel {
+  width: min(58rem, 90vw);
+}
+.epg-import-source {
+  margin-top: .5rem;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.epg-import-stage {
+  margin: 1.1rem 0 .55rem;
+  color: var(--signal, #42d6a4);
+  font-size: 1.1rem;
+}
+.epg-import-track {
+  height: .8rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgba(255,255,255,.13);
+}
+.epg-import-fill {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--signal, #42d6a4);
+  transition: width .2s ease;
+}
+.epg-import-track.indeterminate .epg-import-fill {
+  width: 35%;
+  animation: epg-import-pulse 1.2s ease-in-out infinite alternate;
+}
+.epg-import-details {
+  margin-top: .65rem;
+  color: var(--muted);
+  font-size: .95rem;
+}
+@keyframes epg-import-pulse {
+  from { transform: translateX(-15%); opacity: .55; }
+  to { transform: translateX(190%); opacity: 1; }
+}
