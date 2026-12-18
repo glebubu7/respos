@@ -1492,3 +1492,35 @@ body.no-sidebar .content {
   from { transform: translateX(-15%); opacity: .55; }
   to { transform: translateX(190%); opacity: 1; }
 }
+
+.epg-import-sources {
+  max-height: 30rem;
+  overflow-y: auto;
+}
+.epg-source-progress {
+  padding: .8rem 0;
+  border-bottom: 1px solid rgba(255,255,255,.12);
+}
+.epg-source-progress:last-child {
+  border-bottom: 0;
+}
+.epg-source-progress-name {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.epg-source-progress-stage {
+  margin: .35rem 0;
+  color: var(--signal, #42d6a4);
+  font-size: .95rem;
+}
+.epg-source-progress-details {
+  margin-top: .4rem;
+  color: var(--muted);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.epg-source-progress.has-error .epg-source-progress-stage,
+.epg-source-progress.has-error .epg-source-progress-details {
+  color: var(--warn, #ff8b72);
+}
