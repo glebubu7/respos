@@ -8,7 +8,6 @@ import { openSection } from './navigate.js';
 
 const SECTIONS = [
   { id: 'live', label: 'Телеканалы', icon: 'tv' },
-  { id: 'guide', label: 'Телепрограмма', icon: 'clock' },
   { id: 'favourites', label: 'Избранное', icon: 'heart' },
   { id: 'recent', label: 'Недавно просмотренные', icon: 'clock' },
   { id: 'search', label: 'Поиск', icon: 'search' },
