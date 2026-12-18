@@ -111,12 +111,19 @@ export class SettingsScreen extends Screen {
       error: 'Ошибка обновления',
     };
     let previousLoaded = 0;
+    let previousSourceId = '';
     let previousAt = Date.now();
     let speed = 0;
     const unsubscribe = onEpgProgress((progress) => {
       source.textContent = progress.name || 'Источник EPG';
       stage.textContent = stages[progress.stage] || 'Обработка';
       if (progress.stage === 'download' || progress.stage === 'decompress') {
+        if (previousSourceId !== progress.sourceId) {
+          previousSourceId = progress.sourceId || '';
+          previousLoaded = 0;
+          previousAt = Date.now();
+          speed = 0;
+        }
         const loaded = progress.loadedBytes || 0;
         const now = Date.now();
         const elapsed = Math.max(1, now - previousAt);
@@ -143,6 +150,8 @@ export class SettingsScreen extends Screen {
         }
       } else if (progress.stage === 'error') {
         details.textContent = progress.error || 'Не удалось обновить источник.';
+      } else if (progress.stage === 'parse') {
+        details.textContent = 'Проверка целостности и разбор XMLTV…';
       } else {
         details.textContent = 'Ожидание ответа сервера…';
       }
