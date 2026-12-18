@@ -342,6 +342,7 @@ function fetchEpg(url, opts, onChunk, cb) {
     var decided = false;
     var finished = false;
     var outputBytes = 0;
+    var transferStage = 'download';
     var totalTimer = setTimeout(function () {
       finish(netError('timeout', 'The EPG download exceeded the 15 minute limit.'));
     }, 900000);
