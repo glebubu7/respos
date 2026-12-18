@@ -66,7 +66,7 @@ service.register('fetchEpg', function (message) {
       var timeout = new Error('The app did not acknowledge an EPG chunk in time.');
       timeout.code = 'timeout';
       resume(timeout);
-    }, 180000);
+    }, 600000);
     pendingEpgAcks[key] = function () {
       clearTimeout(timer);
       delete pendingEpgAcks[key];
