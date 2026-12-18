@@ -16,7 +16,7 @@ import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
 const BATCH_SIZE = 250;
 const MAX_CHANNELS = 100000;
 const MAX_PROGRAMME_RECORDS = 1000000;
-const MAX_STORED_PROGRAMMES = 30000;
+const MAX_STORED_PROGRAMMES = 10000;
 const MAX_TITLE_LENGTH = 240;
 const MAX_DESCRIPTION_LENGTH = 400;
 const MAX_CATEGORY_LENGTH = 80;
@@ -40,6 +40,63 @@ function programmeRecordId(sourceId, generation, index) {
 
 function idbRange(value) {
   return typeof IDBKeyRange !== 'undefined' ? IDBKeyRange.only(value) : value;
+}
+
+function isQuotaExceeded(error) {
+  const detail = String(error && error.message ? error.message : error || '');
+  return /QuotaExceededError|quota.?exceeded|storage.?full/i.test(detail);
+}
+
+async function deleteGenerationStrict(sourceId, generation) {
+  if (!generation) return;
+  const db = await openDb();
+  if (!db) throw new Error('IndexedDB is not available.');
+  for (const storeName of ['epg', 'epgChannels']) {
+    await new Promise((resolve, reject) => {
+      let tx;
+      try {
+        tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.index('generation').openCursor(idbRange(generation));
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) return;
+          if (cursor.value.sourceId === sourceId) cursor.delete();
+          cursor.continue();
+        };
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Could not free old EPG storage.'));
+      tx.onabort = () => reject(tx.error || new Error('Could not free old EPG storage.'));
+    });
+  }
+}
+
+async function deactivateGeneration(sourceId, generation) {
+  const db = await openDb();
+  if (!db) throw new Error('IndexedDB is not available.');
+  return new Promise((resolve, reject) => {
+    let tx;
+    try {
+      tx = db.transaction('epgMeta', 'readwrite');
+      const store = tx.objectStore('epgMeta');
+      const req = store.get('active:' + sourceId);
+      req.onsuccess = () => {
+        if (req.result && req.result.generation === generation) {
+          store.delete('active:' + sourceId);
+        }
+      };
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || new Error('Could not update EPG metadata.'));
+    tx.onabort = () => reject(tx.error || new Error('Could not update EPG metadata.'));
+  });
 }
 
 async function putBatch(storeName, records) {
@@ -235,29 +292,10 @@ async function deleteProgrammeRecords(ids) {
 
 async function removeGeneration(sourceId, generation) {
   if (!generation) return;
-  const db = await openDb();
-  if (!db) return;
-  for (const storeName of ['epg', 'epgChannels']) {
-    await new Promise((resolve) => {
-      let tx;
-      try {
-        tx = db.transaction(storeName, 'readwrite');
-        const store = tx.objectStore(storeName);
-        const req = store.index('generation').openCursor(idbRange(generation));
-        req.onsuccess = () => {
-          const cursor = req.result;
-          if (!cursor) return;
-          if (cursor.value.sourceId === sourceId) cursor.delete();
-          cursor.continue();
-        };
-      } catch (e) {
-        resolve();
-        return;
-      }
-      tx.oncomplete = resolve;
-      tx.onerror = resolve;
-      tx.onabort = resolve;
-    });
+  try {
+    await deleteGenerationStrict(sourceId, generation);
+  } catch (error) {
+    console.warn('Could not remove EPG generation', error);
   }
 }
 
@@ -288,15 +326,41 @@ export async function refreshEpgSource(sourceOrId) {
   let channelSequence = 0;
   let programmeSequence = 0;
 
+  // On low-quota webOS devices, the old active guide may occupy the
+  // space needed to stage its replacement. Keep it until the first quota
+  // failure; then free only this source's old generation and retry that
+  // exact batch once. Other sources, logos and channel catalogs are untouched.
+  let previousGenerationReleased = false;
+  async function writeBatchWithQuotaFallback(storeName, batch) {
+    try {
+      await putBatch(storeName, batch);
+    } catch (error) {
+      if (!isQuotaExceeded(error) || previousGenerationReleased || !previous || !previous.generation) {
+        throw error;
+      }
+      await deleteGenerationStrict(source.id, previous.generation);
+      await deactivateGeneration(source.id, previous.generation);
+      previousGenerationReleased = true;
+      try {
+        await putBatch(storeName, batch);
+      } catch (retryError) {
+        throw new Error(
+          'EPG storage is full even after removing the previous guide (' +
+          (retryError.name || 'Error') + '): ' + retryError.message
+        );
+      }
+    }
+  }
+
   async function flushPending(force) {
     while (channels.length >= BATCH_SIZE || (force && channels.length)) {
       const batch = channels.splice(0, BATCH_SIZE);
-      await putBatch('epgChannels', batch);
+      await writeBatchWithQuotaFallback('epgChannels', batch);
     }
     while (programmes.length >= BATCH_SIZE || (force && programmes.length)) {
       const batch = programmes.splice(0, BATCH_SIZE)
         .filter((record) => !evictedProgrammeSet.has(record.id));
-      if (batch.length) await putBatch('epg', batch);
+      if (batch.length) await writeBatchWithQuotaFallback('epg', batch);
     }
     while (evictedProgrammeIds.length >= BATCH_SIZE || (force && evictedProgrammeIds.length)) {
       const batch = evictedProgrammeIds.splice(0, BATCH_SIZE);
