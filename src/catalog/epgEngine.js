@@ -19,18 +19,16 @@ import {
 } from './epgFileStore.js';
 
 const BATCH_SIZE = 250;
-const MAX_CHANNELS = 20000;
-const MAX_PROGRAMMES = 60000;
-// Approximate UTF-16 JSON payload budget per new source generation. The
-// previous generation remains active until the new one is fully committed.
-const MAX_STORED_BYTES = 8 * 1024 * 1024;
-// Keep the guide deliberately small for webOS TVs with limited flash storage.
-// A short past window preserves the currently airing programme; seven days
-// ahead is enough for normal EPG browsing without storing months of XMLTV data.
-const EPG_PAST_WINDOW_MS = 6 * 60 * 60 * 1000;
-const EPG_FUTURE_WINDOW_MS = 48 * 60 * 60 * 1000;
-const MAX_TITLE_LENGTH = 180;
-const MAX_DESCRIPTION_LENGTH = 300;
+const FILE_STORAGE_AVAILABLE = hasLunaBus();
+// The service-backed filesystem has a separate persistence path from the
+// WebView's IndexedDB quota, so it can safely retain a larger guide.
+const MAX_CHANNELS = FILE_STORAGE_AVAILABLE ? 50000 : 20000;
+const MAX_PROGRAMMES = FILE_STORAGE_AVAILABLE ? 250000 : 60000;
+const MAX_STORED_BYTES = FILE_STORAGE_AVAILABLE ? 128 * 1024 * 1024 : 8 * 1024 * 1024;
+const EPG_PAST_WINDOW_MS = FILE_STORAGE_AVAILABLE ? 24 * 60 * 60 * 1000 : 6 * 60 * 60 * 1000;
+const EPG_FUTURE_WINDOW_MS = FILE_STORAGE_AVAILABLE ? 7 * 24 * 60 * 60 * 1000 : 48 * 60 * 60 * 1000;
+const MAX_TITLE_LENGTH = FILE_STORAGE_AVAILABLE ? 300 : 180;
+const MAX_DESCRIPTION_LENGTH = FILE_STORAGE_AVAILABLE ? 1000 : 300;
 let generationSequence = 0;
 const sourceErrors = Object.create(null);
 
@@ -306,7 +304,7 @@ export async function refreshEpgSource(sourceOrId) {
   function accountRecord(record) {
     storedBytes += JSON.stringify(record).length * 2;
     if (storedBytes > MAX_STORED_BYTES) {
-      throw new Error('The EPG guide exceeds the 8 MB per-source safety limit. Reduce the guide size or use a smaller EPG source.');
+      throw new Error('The EPG guide exceeds the ' + Math.round(MAX_STORED_BYTES / (1024 * 1024)) + ' MB per-source safety limit. Reduce the guide size or use a smaller EPG source.');
     }
   }
 
