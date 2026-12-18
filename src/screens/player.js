@@ -25,7 +25,7 @@ import { Screen } from '../ui/router.js';
 import { focus, pushLayer } from '../nav/focus.js';
 import { KEY, colorOf, directionOf, isEnter } from '../util/keys.js';
 import { bindLogo } from '../cache/logoCache.js';
-import { catalog } from '../catalog/catalog.js';
+import { catalog, onCatalogChange } from '../catalog/catalog.js';
 import { getEpgWindow } from '../catalog/epgEngine.js';
 import { getSettings } from '../settings.js';
 import { addRecent, setFailed } from '../userdata.js';
@@ -86,7 +86,36 @@ export class PlayerScreen extends Screen {
   }
 
   mount() {
+    this.unsubscribeCatalog = onCatalogChange(() => this.refreshChannelArtwork());
     this.tuneChannel();
+  }
+
+  /** Rebuild visible player artwork after the asynchronous logo index refresh. */
+  refreshChannelArtwork() {
+    const ch = this.channel();
+    if (!ch) return;
+    const latest = catalog.byKey && catalog.byKey.get(ch.k);
+    if (latest && latest.l) ch.l = latest.l;
+    if (this.bannerEl.classList.contains('visible')) this.showBanner();
+    if (this.tuneEl.classList.contains('visible')) this.showTuning(true);
+    if (this.popControls && this.controlsHeader) this.renderControlsHeader();
+  }
+
+  /** Channel identity shown at the top of the OK menu. */
+  renderControlsHeader() {
+    const ch = this.channel();
+    if (!ch) return;
+    const header = h('div', { class: 'controls-channel' }, [
+      this.logoBox(ch, 'controls-logo'),
+      h('div', { class: 'controls-channel-text' }, [
+        h('div', { class: 'controls-channel-number' }, this.list.length > 1 ? `${this.index + 1} / ${this.list.length}` : 'КАНАЛ'),
+        h('div', { class: 'controls-channel-name' }, ch.n),
+      ]),
+    ]);
+    if (this.controlsHeader && this.controlsHeader.parentNode) {
+      this.controlsHeader.parentNode.replaceChild(header, this.controlsHeader);
+    }
+    this.controlsHeader = header;
   }
 
   focusDefault() { /* nothing focusable until a panel opens */ }
@@ -96,6 +125,8 @@ export class PlayerScreen extends Screen {
     for (const k of Object.keys(this.timers)) clearTimeout(this.timers[k]);
     clearInterval(this.statsTimer);
     this.stopEpgUpdates();
+    if (this.unsubscribeCatalog) this.unsubscribeCatalog();
+    this.unsubscribeCatalog = null;
     this.stopVideo();
     if (this.popControls) this.popControls();
     if (this.popError) this.popError();
@@ -542,7 +573,8 @@ export class PlayerScreen extends Screen {
       },
     }, 'Channel details'));
     this.controlsEl.innerHTML = '';
-    this.controlsEl.appendChild(h('div', { class: 'controls-bar' }, buttons));
+    this.renderControlsHeader();
+    this.controlsEl.appendChild(h('div', { class: 'controls-bar' }, [this.controlsHeader].concat(buttons)));
     this.controlsEl.classList.add('visible');
     this.showBanner();
     this.clearTimer('banner'); // keep the banner while the menu is open
@@ -557,6 +589,7 @@ export class PlayerScreen extends Screen {
     this.popControls = null;
     this.stopEpgUpdates();
     this.controlsEl.classList.remove('visible');
+    this.controlsHeader = null;
     pop();
     this.setTimer('banner', 1500, () => this.bannerEl.classList.remove('visible'));
   }
