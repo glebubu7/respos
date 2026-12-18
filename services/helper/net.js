@@ -120,7 +120,7 @@ function fetchText(url, opts, onChunk, cb) {
     'Accept': '*/*',
     'Accept-Encoding': 'gzip, deflate',
   };
-  open(url, headers, 30000, function (err, res) {
+  open(url, headers, 180000, function (err, res) {
     if (err) {
       cb(err);
       return;
@@ -292,7 +292,7 @@ function extractZipXml(archive, maxBytes) {
  * GZIP remains streamed; ZIP is integrity-checked before XML is delivered.
  */
 function fetchEpg(url, opts, onChunk, cb) {
-  var maxBytes = opts.maxBytes || 80 * 1024 * 1024;
+  var maxBytes = opts.maxBytes || 256 * 1024 * 1024;
   var chunkChars = opts.chunkChars || 128 * 1024;
   var headers = {
     'User-Agent': opts.userAgent || 'Respos (webOS)',
