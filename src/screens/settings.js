@@ -87,75 +87,85 @@ export class SettingsScreen extends Screen {
     }, hint);
   }
 
-  /** Shows real-time EPG transfer and import progress without blocking the TV UI. */
+  /** Shows independent real-time progress rows for every enabled EPG source. */
   showEpgProgress() {
-    const source = h('p', { class: 'dialog-message epg-import-source' }, 'Подготовка источника…');
-    const stage = h('p', { class: 'epg-import-stage' }, 'Подключение');
-    const track = h('div', { class: 'epg-import-track' }, [
-      h('div', { class: 'epg-import-fill' }),
-    ]);
-    const fill = track.firstChild;
-    const details = h('p', { class: 'epg-import-details' }, 'Ожидание данных…');
-    const counts = h('p', { class: 'epg-import-details' }, '');
-    const panel = h('div', { class: 'dialog-panel epg-import-panel' }, [
-      h('h2', { class: 'dialog-title' }, 'Обновление телепрограммы'),
-      source, stage, track, details, counts,
-    ]);
+    const list = h('div', { class: 'epg-import-sources scroll-y' });
+    const rows = Object.create(null);
     const stages = {
-      connect: 'Подключение к серверу',
-      download: 'Загрузка файла',
+      connect: 'Подключение',
+      download: 'Загрузка',
       decompress: 'Распаковка GZIP / ZIP',
       parse: 'Обработка XMLTV',
-      storage: 'Сохранение в базу данных',
-      complete: 'Источник успешно обновлён',
-      error: 'Ошибка обновления',
+      storage: 'Сохранение',
+      complete: 'Готово',
+      error: 'Ошибка',
     };
-    let previousLoaded = 0;
-    let previousSourceId = '';
-    let previousAt = Date.now();
-    let speed = 0;
+
+    const makeRow = (id, name) => {
+      const title = h('div', { class: 'epg-source-progress-name' }, name || 'Источник EPG');
+      const stage = h('div', { class: 'epg-source-progress-stage' }, 'Ожидание запуска');
+      const track = h('div', { class: 'epg-import-track' }, [
+        h('div', { class: 'epg-import-fill' }),
+      ]);
+      const fill = track.firstChild;
+      const details = h('div', { class: 'epg-source-progress-details' }, 'Ожидание загрузки…');
+      const item = h('div', { class: 'epg-source-progress' }, [title, stage, track, details]);
+      list.appendChild(item);
+      const row = { item, title, stage, track, fill, details, previousLoaded: 0, previousAt: Date.now(), speed: 0 };
+      rows[id] = row;
+      return row;
+    };
+
+    listEpgSources().filter((source) => source.enabled !== false).forEach((source) => {
+      makeRow(source.id, source.name);
+    });
+    const panel = h('div', { class: 'dialog-panel epg-import-panel' }, [
+      h('h2', { class: 'dialog-title' }, 'Обновление телепрограммы'),
+      list,
+    ]);
+
     const unsubscribe = onEpgProgress((progress) => {
-      source.textContent = progress.name || 'Источник EPG';
-      stage.textContent = stages[progress.stage] || 'Обработка';
+      const row = rows[progress.sourceId] || makeRow(progress.sourceId, progress.name);
+      row.title.textContent = progress.name || 'Источник EPG';
+      row.stage.textContent = stages[progress.stage] || 'Обработка';
+
       if (progress.stage === 'download' || progress.stage === 'decompress') {
-        if (previousSourceId !== progress.sourceId) {
-          previousSourceId = progress.sourceId || '';
-          previousLoaded = 0;
-          previousAt = Date.now();
-          speed = 0;
-        }
         const loaded = progress.loadedBytes || 0;
         const now = Date.now();
-        const elapsed = Math.max(1, now - previousAt);
-        if (loaded >= previousLoaded) speed = (loaded - previousLoaded) * 1000 / elapsed;
-        previousLoaded = loaded;
-        previousAt = now;
+        const elapsed = Math.max(1, now - row.previousAt);
+        if (loaded >= row.previousLoaded) row.speed = (loaded - row.previousLoaded) * 1000 / elapsed;
+        row.previousLoaded = loaded;
+        row.previousAt = now;
         const total = progress.totalBytes || 0;
         const percent = total > 0 ? Math.min(100, loaded / total * 100) : 0;
-        fill.style.width = total > 0 ? percent.toFixed(1) + '%' : '35%';
-        if (!total) track.classList.add('indeterminate');
-        else track.classList.remove('indeterminate');
+        row.fill.style.width = total > 0 ? percent.toFixed(1) + '%' : '35%';
+        if (!total) row.track.classList.add('indeterminate');
+        else row.track.classList.remove('indeterminate');
         const size = (loaded / 1048576).toFixed(1) + ' МБ';
-        const rate = speed >= 1048576 ? (speed / 1048576).toFixed(2) + ' МБ/с' : (speed / 1024).toFixed(0) + ' КБ/с';
-        const remaining = total > loaded && speed > 0 ? ' · осталось около ' + Math.ceil((total - loaded) / speed) + ' с' : '';
-        details.textContent = total > 0
+        const rate = row.speed >= 1048576 ? (row.speed / 1048576).toFixed(2) + ' МБ/с' : (row.speed / 1024).toFixed(0) + ' КБ/с';
+        const remaining = total > loaded && row.speed > 0 ? ' · осталось около ' + Math.ceil((total - loaded) / row.speed) + ' с' : '';
+        row.details.textContent = total > 0
           ? percent.toFixed(1) + '% · ' + size + ' / ' + (total / 1048576).toFixed(1) + ' МБ · ' + rate + remaining
           : size + ' загружено · ' + rate;
       } else if (progress.stage === 'storage' || progress.stage === 'complete') {
-        track.classList.remove('indeterminate');
-        if (progress.stage === 'complete') fill.style.width = '100%';
-        details.textContent = progress.stage === 'complete' ? 'Загрузка и сохранение завершены.' : 'Сохранение порциями, интерфейс доступен.';
+        row.track.classList.remove('indeterminate');
+        if (progress.stage === 'complete') row.fill.style.width = '100%';
+        row.details.textContent = progress.stage === 'complete'
+          ? 'Загрузка и сохранение завершены.'
+          : 'Сохранение порциями, интерфейс доступен.';
         if (progress.channels || progress.programmes) {
-          counts.textContent = 'Каналов: ' + (progress.channels || 0) + ' · программ: ' + (progress.programmes || 0);
+          row.details.textContent += ' Каналов: ' + (progress.channels || 0) + ' · программ: ' + (progress.programmes || 0);
         }
       } else if (progress.stage === 'error') {
-        details.textContent = progress.error || 'Не удалось обновить источник.';
+        row.item.classList.add('has-error');
+        row.details.textContent = progress.error || 'Не удалось обновить источник.';
       } else if (progress.stage === 'parse') {
-        details.textContent = 'Проверка целостности и разбор XMLTV…';
+        row.details.textContent = 'Проверка целостности и разбор XMLTV…';
       } else {
-        details.textContent = 'Ожидание ответа сервера…';
+        row.details.textContent = 'Ожидание ответа сервера…';
       }
     });
+
     const close = openModal(panel, { onDismiss: unsubscribe });
     return () => { unsubscribe(); close(); };
   }
