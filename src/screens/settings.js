@@ -116,7 +116,7 @@ export class SettingsScreen extends Screen {
     const unsubscribe = onEpgProgress((progress) => {
       source.textContent = progress.name || 'Источник EPG';
       stage.textContent = stages[progress.stage] || 'Обработка';
-      if (progress.stage === 'download') {
+      if (progress.stage === 'download' || progress.stage === 'decompress') {
         const loaded = progress.loadedBytes || 0;
         const now = Date.now();
         const elapsed = Math.max(1, now - previousAt);
@@ -164,6 +164,7 @@ export class SettingsScreen extends Screen {
       const refreshNow = await confirmDialog({ title: 'Загрузить телепрограмму сейчас?', message: source.url, confirm: 'Загрузить', cancel: 'Позже' });
       if (refreshNow) {
         toast('Загружаю EPG…');
+        const closeProgress = this.showEpgProgress();
         try {
           await refreshEpgSource(source.id);
           await refreshCatalogEpgMatches();
