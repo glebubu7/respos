@@ -98,7 +98,7 @@ function open(url, headers, timeoutMs, cb, redirects) {
     done = true;
     cb(netError('network', err.code || err.message));
   });
-  req.setTimeout(600000, function () {
+  req.setTimeout(timeoutMs, function () {
     req.abort();
     if (connectTimer) clearTimeout(connectTimer);
     if (done) return;
@@ -310,7 +310,7 @@ function fetchEpg(url, opts, onChunk, cb) {
     'Accept-Encoding': 'gzip, deflate',
   };
 
-  open(url, headers, 120000, function (err, res) {
+  open(url, headers, 600000, function (err, res) {
     if (err) {
       cb(err);
       return;
