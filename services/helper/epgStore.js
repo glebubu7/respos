@@ -139,30 +139,12 @@ function begin(sourceId, generation, cb) {
   }
   mkdirp(parent, function (parentErr) {
     if (parentErr) { fail(parentErr); return; }
-    fs.readdir(parent, function (readErr, names) {
-      if (readErr) { fail(readErr); return; }
-      // It is now safe to clean abandoned staging directories because this
-      // source is exclusively locked for the complete import transaction.
-      var stale = names.filter(function (name) {
-        return name.indexOf('staging-') === 0 && name !== ('staging-' + key(generation));
-      });
-      var index = 0;
-      function cleanNext(error) {
-        if (error) { fail(error); return; }
-        if (index >= stale.length) {
-          var dir = stageDir(sourceId, generation);
-          mkdirp(path.join(dir, 'programmes'), function (mkdirErr) {
-            if (mkdirErr) { fail(mkdirErr); return; }
-            fs.writeFile(path.join(dir, 'channels.jsonl'), '', 'utf8', function (writeErr) {
-              if (writeErr) { fail(writeErr); return; }
-              cb(null);
-            });
-          });
-          return;
-        }
-        removeTree(path.join(parent, stale[index++]), cleanNext);
-      }
-      cleanNext(null);
+    var dir = stageDir(sourceId, generation);
+  mkdirp(path.join(dir, 'programmes'), function (mkdirErr) {
+    if (mkdirErr) { fail(mkdirErr); return; }
+    fs.writeFile(path.join(dir, 'channels.jsonl'), '', 'utf8', function (writeErr) {
+      if (writeErr) { fail(writeErr); return; }
+      cb(null);
     });
   });
 }
