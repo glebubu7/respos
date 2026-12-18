@@ -18,6 +18,7 @@ import {
 } from '../userdata.js';
 import { clearLogoCache, logoStats } from '../cache/logoCache.js';
 import { refreshChannelIcons } from '../catalog/channelIcons.js';
+import { addIconSource, listIconSources, removeIconSource } from '../catalog/iconSources.js';
 import {
   chooseOption, confirmDialog, openModal, pickBySearch, promptText, toast,
 } from '../ui/overlay.js';
@@ -40,18 +41,22 @@ export class SettingsScreen extends Screen {
     this.el.className = 'screen list-screen no-scroll';
     this.listEl = h('div', { class: 'settings-list scroll-y nav-group' });
     this.epgProgressState = null;
+    this.phoneSetupStatus = h('span', { class: 'phone-setup-inline-status' }, 'Подключение…');
+    this.phoneSetupQr = h('div', { class: 'phone-setup-inline' }, [this.phoneSetupStatus]);
     onEpgProgress((sourceId, progress) => {
       this.epgProgressState = progress;
       if (this.section === 'settings') this.render();
     });
-    this.el.appendChild(h('header', { class: 'page-header' }, [
+    this.el.appendChild(h('header', { class: 'page-header settings-header' }, [
       h('div', { class: 'page-heading' }, [h('h1', { class: 'page-title' }, 'Настройки')]),
+      this.phoneSetupQr,
     ]));
     this.el.appendChild(this.listEl);
   }
 
   mount() {
     this.render();
+    this.openPhoneSetup();
   }
 
   onShow() {
@@ -292,124 +297,123 @@ export class SettingsScreen extends Screen {
     this.render();
   }
 
-  /** Opens the local setup page for a phone on the same Wi-Fi network. */
+  /** Starts phone setup and keeps its QR visible in the settings header. */
   async openPhoneSetup() {
-    let started;
+    if (this.phoneSetupStarting) return;
+    this.phoneSetupStarting = true;
     try {
-      started = await lunaCall('startSetupServer', {}, 10000);
-    } catch (error) {
-      toast('Не удалось запустить настройку с телефона: ' + (error.message || error), 'error');
-      return;
-    }
-    if (!started || started.returnValue === false) {
-      toast(started && started.errorText ? started.errorText : 'Не удалось запустить сервер настройки', 'error');
-      return;
-    }
-    const ip = (started.addresses || []).filter((value) => value && value.indexOf(':') < 0)[0];
-    if (!ip) {
-      await lunaCall('stopSetupServer', {}).catch(() => {});
-      toast('Не удалось определить IP-адрес телевизора', 'error');
-      return;
-    }
-
-    const address = 'http://' + ip + ':' + started.port + '/?token=' + encodeURIComponent(started.token);
-    let qrImage = null;
-    try {
+      const started = await lunaCall('startSetupServer', {}, 10000);
+      if (!started || started.returnValue === false) throw new Error(started && started.errorText || 'Не удалось запустить сервер настройки');
+      const ip = (started.addresses || []).filter((value) => value && value.indexOf(':') < 0)[0];
+      if (!ip) throw new Error('Не удалось определить IP-адрес телевизора');
+      const address = 'http://' + ip + ':' + started.port + '/?token=' + encodeURIComponent(started.token);
       const qr = qrcode(0, 'M');
       qr.addData(address);
       qr.make();
-      qrImage = h('img', { class: 'phone-setup-qr', src: qr.createDataURL(5, 4), alt: 'QR-код настройки с телефона' });
-    } catch (error) {
-      console.warn('Could not create setup QR code', error);
-    }
-
-    let close = null;
-    let polling = false;
-    const status = h('p', { class: 'phone-setup-status' }, 'Сервер Respos доступен в локальной сети.');
-    const stop = () => {
-      // Closing this dialog must not revoke the QR token or stop the LAN
-      // service. The phone connection remains available until explicitly reset.
-    };
-    const panel = h('div', { class: 'dialog-panel phone-setup-panel' }, [
-      h('h2', { class: 'dialog-title' }, 'Настройка Respos с телефона'),
-      h('p', { class: 'settings-note' }, 'Подключи телефон к той же Wi-Fi сети, что и телевизор, и отсканируй QR-код.'),
-      qrImage || h('p', { class: 'settings-note' }, 'QR-код недоступен. Открой адрес вручную:'),
-      h('p', { class: 'phone-setup-url' }, address),
-      status,
-      h('p', { class: 'settings-note' }, 'После сканирования QR-кода управление останется доступным, даже если закрыть это окно. Доступ действует, пока ты не сбросишь подключение.'),
-      h('div', { class: 'dialog-actions' }, [
-        h('div', { class: 'button primary focusable', 'data-autofocus': true, onSelect: () => { stop(); close(); } }, 'Готово'),
-      ]),
-    ]);
-    close = openModal(panel, { onDismiss: stop });
-
-    const publish = () => lunaCall('publishSetupState', {
-      sources: listSources(),
-      active: activeSource() ? activeSource().id : '',
-    }, 10000);
-
-    const applyAction = async (action) => {
-      if (action.type === 'addPlaylist') {
-        const source = addSource(action.name, normaliseUrl(action.url));
-        if (activeSource() && activeSource().id === source.id) {
-          await reloadActive();
-          await refresh(source.id);
-        }
-      } else if (action.type === 'updatePlaylist') {
-        const existing = listSources().find((item) => item.id === action.id);
-        if (!existing) throw new Error('Плейлист уже удалён.');
-        updateSource(action.id, { name: action.name, url: normaliseUrl(action.url) });
-        if (activeSource() && activeSource().id === action.id) await refresh(action.id);
-      } else if (action.type === 'removePlaylist') {
-        const current = activeSource();
-        removeSource(action.id);
-        forgetSource(action.id);
-        await deleteCatalog(action.id);
-        if (current && current.id === action.id) await reloadActive();
-      } else if (action.type === 'setActivePlaylist') {
-        setActiveSource(action.id);
-        await reloadActive();
-      } else {
-        throw new Error('Неизвестная операция.');
-      }
-      // Phone-side edits must be reflected by the running TV app immediately.
-      // Rebuild EPG matches after every playlist/EPG change and redraw the
-      // currently visible screen without requiring a TV restart.
-      await refreshCatalogEpgMatches();
-      this.render();
-    };
-
-    const poll = async () => {
-      if (polling) return;
-      polling = true;
-      try {
-        const result = await lunaCall('takeSetupActions', {}, 10000);
-        const actions = result && result.actions ? result.actions : [];
-        for (const action of actions) {
-          try {
-            await applyAction(action);
-            await lunaCall('completeSetupAction', { id: action.id, ok: true, message: 'Изменения сохранены на телевизоре.' }, 5000);
-            status.textContent = 'Изменения с телефона сохранены.';
-          } catch (error) {
-            await lunaCall('completeSetupAction', { id: action.id, ok: false, message: error.message || String(error) }, 5000).catch(() => {});
-            status.textContent = 'Ошибка: ' + (error.message || error);
+      const image = h('img', { class: 'phone-setup-inline-qr', src: qr.createDataURL(4, 2), alt: 'QR-код управления Respos с телефона' });
+      this.phoneSetupQr.innerHTML = '';
+      this.phoneSetupQr.appendChild(image);
+      this.phoneSetupQr.appendChild(h('div', { class: 'phone-setup-inline-copy' }, [
+        h('strong', {}, 'Управление с телефона'),
+        h('span', {}, 'Сканируй QR в одной Wi-Fi сети'),
+        h('span', { class: 'phone-setup-inline-url' }, ip + ':' + started.port),
+      ]));
+      const publish = () => lunaCall('publishSetupState', {
+        sources: listSources(),
+        iconSources: listIconSources(),
+        active: activeSource() ? activeSource().id : '',
+      }, 10000);
+      const applyAction = async (action) => {
+        if (action.type === 'addPlaylist') {
+          const source = addSource(action.name, normaliseUrl(action.url));
+          if (activeSource() && activeSource().id === source.id) { await reloadActive(); await refresh(source.id); }
+        } else if (action.type === 'updatePlaylist') {
+          const existing = listSources().find((item) => item.id === action.id);
+          if (!existing) throw new Error('Плейлист уже удалён.');
+          updateSource(action.id, { name: action.name, url: normaliseUrl(action.url) });
+          if (activeSource() && activeSource().id === action.id) await refresh(action.id);
+        } else if (action.type === 'removePlaylist') {
+          const current = activeSource();
+          removeSource(action.id); forgetSource(action.id); await deleteCatalog(action.id);
+          if (current && current.id === action.id) await reloadActive();
+        } else if (action.type === 'setActivePlaylist') {
+          setActiveSource(action.id); await reloadActive();
+        } else if (action.type === 'addIconSource') {
+          addIconSource(action.name, action.url);
+          await refreshChannelIcons(catalog.channels, true);
+          notifyCatalogChange();
+        } else if (action.type === 'removeIconSource') {
+          removeIconSource(action.id);
+          await refreshChannelIcons(catalog.channels, true);
+          notifyCatalogChange();
+        } else throw new Error('Неизвестная операция.');
+        await refreshCatalogEpgMatches();
+        this.render();
+      };
+      const poll = async () => {
+        if (this.phoneSetupPolling) return;
+        this.phoneSetupPolling = true;
+        try {
+          const result = await lunaCall('takeSetupActions', {}, 10000);
+          for (const action of (result && result.actions) || []) {
+            try {
+              await applyAction(action);
+              await lunaCall('completeSetupAction', { id: action.id, ok: true, message: 'Изменения сохранены на телевизоре.' }, 5000);
+              this.phoneSetupStatus.textContent = 'Изменения с телефона сохранены.';
+            } catch (error) {
+              await lunaCall('completeSetupAction', { id: action.id, ok: false, message: error.message || String(error) }, 5000).catch(() => {});
+              this.phoneSetupStatus.textContent = 'Ошибка: ' + (error.message || error);
+            }
           }
-        }
-        await publish();
-      } catch (error) {
-        status.textContent = 'Связь с сервисом телевизора потеряна: ' + (error.message || error);
-      } finally {
-        polling = false;
-      }
-    };
-
-    try {
+          await publish();
+        } catch (error) {
+          this.phoneSetupStatus.textContent = 'Связь с телефоном потеряна';
+        } finally { this.phoneSetupPolling = false; }
+      };
       await publish();
       if (!this.phoneSetupPollTimer) this.phoneSetupPollTimer = setInterval(poll, 1200);
       poll();
     } catch (error) {
-      status.textContent = 'Не удалось подготовить список источников: ' + (error.message || error);
+      this.phoneSetupStatus.textContent = 'QR недоступен: ' + (error.message || error);
+    } finally { this.phoneSetupStarting = false; }
+  }
+
+  async manageIconSources() {
+    const sources = listIconSources();
+    const selected = await chooseOption({
+      title: 'Источники логотипов',
+      options: sources.map((source) => ({
+        label: source.name,
+        value: source.id,
+        hint: source.url + (source.builtin ? ' · встроенный' : ''),
+      })).concat([{ label: 'Добавить ссылку', value: '__add__' }]),
+    });
+    if (selected === '__add__') {
+      const url = await promptText({ title: 'Ссылка на XMLTV / список логотипов', placeholder: 'https://example.com/epg.xml или .gz', type: 'url', confirm: 'Далее' });
+      if (url === undefined) return;
+      const name = await promptText({ title: 'Название источника', placeholder: 'Например, Мои логотипы', confirm: 'Добавить' });
+      if (name === undefined) return;
+      try {
+        addIconSource(name, url);
+        toast('Источник логотипов добавлен');
+        const result = await refreshChannelIcons(catalog.channels, true);
+        notifyCatalogChange();
+        toast('Логотипы обновлены: ' + result.channels + ' каналов');
+      } catch (error) { toast(error.message || String(error), 'error'); }
+    } else if (selected) {
+      const source = sources.find((item) => item.id === selected);
+      if (!source) return;
+      if (source.builtin) { toast('Встроенный источник EPG.ONE нельзя удалить'); return; }
+      const ok = await confirmDialog({ title: 'Удалить источник логотипов?', message: source.name + '\n' + source.url, confirm: 'Удалить', cancel: 'Отмена', safe: true });
+      if (!ok) return;
+      try {
+        removeIconSource(source.id);
+        await refreshChannelIcons(catalog.channels, true);
+        notifyCatalogChange();
+        toast('Источник удалён');
+      } catch (error) { toast(error.message || String(error), 'error'); }
     }
+    this.render();
   }
 
   render() {
@@ -422,8 +426,8 @@ export class SettingsScreen extends Screen {
     const section = (title) => items.push(h('h2', { class: 'settings-section' }, title));
 
     section('Настройка с телефона');
-    items.push(this.row('phoneSetup', 'Открыть управление с телефона', 'QR-код', () => this.openPhoneSetup(),
-      'Добавление и изменение M3U-плейлистов и источников EPG через браузер смартфона'));
+    items.push(this.row('phoneSetup', 'Обновить QR-код управления', 'Показать справа сверху', () => this.openPhoneSetup(),
+      'QR-код постоянно отображается в правой верхней части настроек'));
     items.push(this.row('phoneSetupReset', 'Сбросить подключение телефона', 'Отозвать доступ', async () => {
       const ok = await confirmDialog({
         title: 'Сбросить подключение телефона?',
@@ -470,7 +474,8 @@ export class SettingsScreen extends Screen {
       } catch (error) { toast('Не удалось обновить логотипы: ' + (error.message || error), 'error'); }
       this.render();
     }, 'Из epg2.xml берутся только названия каналов и ссылки на логотипы. Телепрограмма не загружается в базу.'));
-    items.push(this.row('iconsSource', 'Источник логотипов', 'http://epg.one/epg2.xml', () => toast('Используется встроенный источник EPG.ONE')));
+    items.push(this.row('iconsSources', 'Источники логотипов', String(listIconSources().length), () => this.manageIconSources(),
+      'Добавляй и удаляй ссылки на XMLTV-списки, из которых берутся только логотипы каналов')));
 
     section('Скрытие каналов');
     items.push(this.toggle('hideGeo', 'Каналы с региональными ограничениями', 'Доступны только в отдельных странах'));
