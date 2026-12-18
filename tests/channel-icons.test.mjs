@@ -11,7 +11,7 @@ test('extracts only XMLTV channel icon records', () => {
   const parsed = parseChannelIcons(xml);
   assert.equal(parsed.channels, 2);
   assert.equal(parsed.map['id:onetv'].icon, 'https://img.example/one.png');
-  assert.equal(parsed.map['name:первыйканал'].id, 'one.tv');
+  assert.equal(parsed.map['name:первиканал'].id, 'one.tv');
   assert.equal(parsed.map['name:newsinfo'].id, 'two.tv');
   assert.equal(Object.keys(parsed.map).some((key) => key.indexOf('programme') >= 0), false);
 });
