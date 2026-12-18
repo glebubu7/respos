@@ -52,6 +52,7 @@ function open(url, headers, timeoutMs, cb, redirects) {
   }
   var lib = u.protocol === 'https:' ? https : http;
   var done = false;
+  var connectTimer = null;
   var req = lib.request({
     method: 'GET',
     hostname: u.hostname,
@@ -62,6 +63,7 @@ function open(url, headers, timeoutMs, cb, redirects) {
     // reads public data, never sends credentials.
     rejectUnauthorized: false,
   }, function (res) {
+    if (connectTimer) clearTimeout(connectTimer);
     if (done) return;
     var status = res.statusCode;
     if (status >= 300 && status < 400 && res.headers.location) {
@@ -91,16 +93,24 @@ function open(url, headers, timeoutMs, cb, redirects) {
     });
   });
   req.on('error', function (err) {
+    if (connectTimer) clearTimeout(connectTimer);
     if (done) return;
     done = true;
     cb(netError('network', err.code || err.message));
   });
   req.setTimeout(timeoutMs, function () {
     req.abort();
+    if (connectTimer) clearTimeout(connectTimer);
     if (done) return;
     done = true;
     cb(netError('timeout', 'The server took too long to answer.'));
   });
+  connectTimer = setTimeout(function () {
+    if (done) return;
+    req.abort();
+    done = true;
+    cb(netError('timeout', 'The EPG server did not connect within 120 seconds.'));
+  }, 120000);
   req.end();
 }
 
@@ -120,7 +130,7 @@ function fetchText(url, opts, onChunk, cb) {
     'Accept': '*/*',
     'Accept-Encoding': 'gzip, deflate',
   };
-  open(url, headers, 30000, function (err, res) {
+  open(url, headers, 180000, function (err, res) {
     if (err) {
       cb(err);
       return;
@@ -292,7 +302,7 @@ function extractZipXml(archive, maxBytes) {
  * GZIP remains streamed; ZIP is integrity-checked before XML is delivered.
  */
 function fetchEpg(url, opts, onChunk, cb) {
-  var maxBytes = opts.maxBytes || 80 * 1024 * 1024;
+  var maxBytes = opts.maxBytes || 512 * 1024 * 1024;
   var chunkChars = opts.chunkChars || 128 * 1024;
   var headers = {
     'User-Agent': opts.userAgent || 'Respos (webOS)',
@@ -300,7 +310,7 @@ function fetchEpg(url, opts, onChunk, cb) {
     'Accept-Encoding': 'gzip, deflate',
   };
 
-  open(url, headers, 30000, function (err, res) {
+  open(url, headers, 600000, function (err, res) {
     if (err) {
       cb(err);
       return;
@@ -332,12 +342,20 @@ function fetchEpg(url, opts, onChunk, cb) {
     var decided = false;
     var finished = false;
     var outputBytes = 0;
+    var transferStage = 'download';
+    var totalTimer = setTimeout(function () {
+      finish(netError('timeout', 'The EPG download exceeded the 15 minute limit.'));
+    }, 900000);
+    var totalBytes = Number(res.headers['content-length']) || 0;
+    if (/gzip|deflate/i.test(String(res.headers['content-encoding'] || ''))) totalBytes = 0;
+    var networkBytes = 0;
     var buffer = '';
     var decoder = new StringDecoder('utf8');
 
     function finish(error) {
       if (finished) return;
       finished = true;
+      clearTimeout(totalTimer);
       if (error) res.abort();
       cb(error || null);
     }
@@ -366,7 +384,7 @@ function fetchEpg(url, opts, onChunk, cb) {
             if (!waiting && !finished) stream.resume();
           }
           try {
-            onChunk(chunk, resume);
+            onChunk(chunk, resume, { stage: transferStage, loadedBytes: networkBytes, totalBytes: totalBytes });
           } catch (e) {
             finish(e);
           }
@@ -407,6 +425,7 @@ function fetchEpg(url, opts, onChunk, cb) {
       var isGzip = first.length >= 2 && first[0] === 0x1f && first[1] === 0x8b;
       var isZip = first.length >= 4 && first[0] === 0x50 && first[1] === 0x4b
         && (first[2] === 0x03 || first[2] === 0x05 || first[2] === 0x07);
+      transferStage = (isGzip || isZip) ? 'decompress' : 'download';
       var pass = new PassThrough();
 
       if (isZip) {
@@ -466,6 +485,7 @@ function fetchEpg(url, opts, onChunk, cb) {
       prefix = [];
     }
 
+    source.on('data', function (data) { networkBytes += data.length; });
     source.on('data', inspectPrefix);
 
     source.on('end', function () {

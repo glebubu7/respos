@@ -1,20 +1,10 @@
 /**
- * The app's one IndexedDB database, "respos".
- *
- * Everything Respos keeps on the TV's flash besides its small settings
- * lives here, in two stores, so it is easy to measure and to clear:
- *
- * - `catalogs`: the last channel list that loaded successfully, one record
- *   per source ({ id, json, bytes, count, fetchedAt, … }). A failed refresh
- *   never overwrites it (ProsperoTV's "last good catalog").
- * - `logos`: channel logos, shrunk and size-capped (see cache/logoCache.js).
- *
- * Settings, sources, favourites and recent channels are a few KB in
- * localStorage (see settings.js and userdata.js).
+ * IndexedDB is reserved for channel catalogs and logos.
+ * EPG is stored separately by the helper service in /media/internal/respos-epg.
  */
 
 const DB_NAME = 'respos';
-const DB_VERSION = 4;
+const DB_VERSION = 6;
 
 /** @type {Promise<IDBDatabase|null>|null} */
 let opening = null;
@@ -45,47 +35,17 @@ export function openDb() {
         const logos = db.createObjectStore('logos', { keyPath: 'key' });
         logos.createIndex('used', 'used');
       }
-      let epg;
-      if (!db.objectStoreNames.contains('epg')) {
-        epg = db.createObjectStore('epg', { keyPath: 'id' });
-      } else {
-        epg = req.transaction.objectStore('epg');
-      }
-
-      if (!epg.indexNames.contains('sourceId')) {
-        epg.createIndex('sourceId', 'sourceId');
-      }
-      if (!epg.indexNames.contains('channelId')) {
-        epg.createIndex('channelId', 'channelId');
-      }
-      if (!epg.indexNames.contains('start')) {
-        epg.createIndex('start', 'start');
-      }
-      if (!epg.indexNames.contains('generation')) {
-        epg.createIndex('generation', 'generation');
-      }
-
-      let epgChannels;
-      if (!db.objectStoreNames.contains('epgChannels')) {
-        epgChannels = db.createObjectStore('epgChannels', { keyPath: 'id' });
-      } else {
-        epgChannels = req.transaction.objectStore('epgChannels');
-      }
-      if (!epgChannels.indexNames.contains('sourceId')) {
-        epgChannels.createIndex('sourceId', 'sourceId');
-      }
-      if (!epgChannels.indexNames.contains('generation')) {
-        epgChannels.createIndex('generation', 'generation');
-      }
-      if (!epgChannels.indexNames.contains('channelId')) {
-        epgChannels.createIndex('channelId', 'channelId');
-      }
-
-      if (!db.objectStoreNames.contains('epgMeta')) {
-        db.createObjectStore('epgMeta', { keyPath: 'id' });
-      }
+      // EPG was moved to the helper service filesystem. Drop only its old
+      // stores so stale quota-consuming guide records do not remain on TVs.
+      ['epg', 'epgChannels', 'epgMeta'].forEach((name) => {
+        if (db.objectStoreNames.contains(name)) db.deleteObjectStore(name);
+      });
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     req.onerror = () => {
       console.warn('IndexedDB unavailable; nothing will be stored', req.error);
       resolve(null);

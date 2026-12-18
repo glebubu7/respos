@@ -92,7 +92,7 @@ async function fetchViaService(url) {
         size += msg.chunk.length;
       }
       return !!msg.done;
-    }, 60000);
+    }, 180000);
   } catch (e) {
     if (e.code === 'http') throw new NetError('http', describeStatus(e.status || 0), e.status);
     if (e.code === 'too-big') throw new NetError('too-big', 'This playlist is too large for the TV.');
@@ -130,7 +130,7 @@ export async function fetchText(url) {
  * @param {string} url
  * @param {(chunk: string) => (void|Promise<void>)} [onChunk]
  */
-export async function fetchEpg(url, onChunk) {
+export async function fetchEpg(url, onChunk, onProgress) {
   if (!hasLunaBus()) {
     const text = await fetchText(url);
     if (onChunk) {
@@ -142,7 +142,7 @@ export async function fetchEpg(url, onChunk) {
 
   const parts = onChunk ? null : [];
   let size = 0;
-  const maxChars = 80 * 1024 * 1024;
+  const maxChars = 512 * 1024 * 1024;
 
   try {
     await lunaSubscribe('fetchEpg', {
@@ -160,10 +160,10 @@ export async function fetchEpg(url, onChunk) {
         } else {
           parts.push(msg.chunk);
         }
-        await lunaCall('ackEpg', { transferId: msg.transferId, seq: msg.seq }, 15000);
+        await lunaCall('ackEpg', { transferId: msg.transferId, seq: msg.seq }, 600000);
       }
       return !!msg.done;
-    }, 60000);
+    }, 600000);
   } catch (e) {
     if (e instanceof NetError) throw e;
     if (e.code === 'http') {
@@ -176,7 +176,11 @@ export async function fetchEpg(url, onChunk) {
       throw new NetError('timeout', 'The EPG server took too long to answer.');
     }
     if (e.code === 'network') {
-      throw new NetError('network', 'The EPG server could not be reached.');
+      // Preserve the helper's low-level reason (ENOTFOUND, ECONNREFUSED,
+      // EHOSTUNREACH, ECONNRESET, etc.) so TV-side network failures are
+      // diagnosable instead of collapsing every case into one message.
+      const detail = e.message ? String(e.message) : 'unknown network error';
+      throw new NetError('network', `The EPG server could not be reached (${detail}).`);
     }
     throw new NetError('service', e.message || 'The EPG helper service failed.');
   }

@@ -29,6 +29,7 @@ import { showLink } from '../ui/linkDialog.js';
 import { getEpgChannelList, getEpgStatus, refreshEpgSource, removeEpgSourceData } from '../catalog/epgEngine.js';
 import { addEpgSource, listEpgSources, setEpgSourceEnabled, removeEpgSource, resetEpgSources } from '../catalog/epgSources.js';
 import { refreshAllEpgSources } from '../catalog/epgScheduler.js';
+import { onEpgProgress } from '../catalog/epgProgress.js';
 import { lunaCall } from '../net/luna.js';
 import qrcode from 'qrcode-generator';
 import { getEpgMappings, setEpgMapping, removeEpgMapping, resetEpgMappings } from '../catalog/epgMatch.js';
@@ -86,6 +87,89 @@ export class SettingsScreen extends Screen {
     }, hint);
   }
 
+  /** Shows independent real-time progress rows for every enabled EPG source. */
+  showEpgProgress() {
+    const list = h('div', { class: 'epg-import-sources scroll-y' });
+    const rows = Object.create(null);
+    const stages = {
+      connect: 'Подключение',
+      download: 'Загрузка',
+      decompress: 'Распаковка GZIP / ZIP',
+      parse: 'Обработка XMLTV',
+      storage: 'Сохранение',
+      complete: 'Готово',
+      error: 'Ошибка',
+    };
+
+    const makeRow = (id, name) => {
+      const title = h('div', { class: 'epg-source-progress-name' }, name || 'Источник EPG');
+      const stage = h('div', { class: 'epg-source-progress-stage' }, 'Ожидание запуска');
+      const track = h('div', { class: 'epg-import-track' }, [
+        h('div', { class: 'epg-import-fill' }),
+      ]);
+      const fill = track.firstChild;
+      const details = h('div', { class: 'epg-source-progress-details' }, 'Ожидание загрузки…');
+      const item = h('div', { class: 'epg-source-progress' }, [title, stage, track, details]);
+      list.appendChild(item);
+      const row = { item, title, stage, track, fill, details, previousLoaded: 0, previousAt: Date.now(), speed: 0 };
+      rows[id] = row;
+      return row;
+    };
+
+    listEpgSources().filter((source) => source.enabled !== false).forEach((source) => {
+      makeRow(source.id, source.name);
+    });
+    const panel = h('div', { class: 'dialog-panel epg-import-panel' }, [
+      h('h2', { class: 'dialog-title' }, 'Обновление телепрограммы'),
+      list,
+    ]);
+
+    const unsubscribe = onEpgProgress((progress) => {
+      const row = rows[progress.sourceId] || makeRow(progress.sourceId, progress.name);
+      row.title.textContent = progress.name || 'Источник EPG';
+      row.stage.textContent = stages[progress.stage] || 'Обработка';
+
+      if (progress.stage === 'download' || progress.stage === 'decompress') {
+        const loaded = progress.loadedBytes || 0;
+        const now = Date.now();
+        const elapsed = Math.max(1, now - row.previousAt);
+        if (loaded >= row.previousLoaded) row.speed = (loaded - row.previousLoaded) * 1000 / elapsed;
+        row.previousLoaded = loaded;
+        row.previousAt = now;
+        const total = progress.totalBytes || 0;
+        const percent = total > 0 ? Math.min(100, loaded / total * 100) : 0;
+        row.fill.style.width = total > 0 ? percent.toFixed(1) + '%' : '35%';
+        if (!total) row.track.classList.add('indeterminate');
+        else row.track.classList.remove('indeterminate');
+        const size = (loaded / 1048576).toFixed(1) + ' МБ';
+        const rate = row.speed >= 1048576 ? (row.speed / 1048576).toFixed(2) + ' МБ/с' : (row.speed / 1024).toFixed(0) + ' КБ/с';
+        const remaining = total > loaded && row.speed > 0 ? ' · осталось около ' + Math.ceil((total - loaded) / row.speed) + ' с' : '';
+        row.details.textContent = total > 0
+          ? percent.toFixed(1) + '% · ' + size + ' / ' + (total / 1048576).toFixed(1) + ' МБ · ' + rate + remaining
+          : size + ' загружено · ' + rate;
+      } else if (progress.stage === 'storage' || progress.stage === 'complete') {
+        row.track.classList.remove('indeterminate');
+        row.fill.style.width = '100%';
+        row.details.textContent = progress.stage === 'complete'
+          ? 'Загрузка и сохранение завершены.'
+          : 'Сохранение порциями, интерфейс доступен.';
+        if (progress.channels || progress.programmes) {
+          row.details.textContent += ' Каналов: ' + (progress.channels || 0) + ' · программ: ' + (progress.programmes || 0);
+        }
+      } else if (progress.stage === 'error') {
+        row.item.classList.add('has-error');
+        row.details.textContent = progress.error || 'Не удалось обновить источник.';
+      } else if (progress.stage === 'parse') {
+        row.details.textContent = 'Проверка целостности и разбор XMLTV…';
+      } else {
+        row.details.textContent = 'Ожидание ответа сервера…';
+      }
+    });
+
+    const close = openModal(panel, { onDismiss: unsubscribe });
+    return () => { unsubscribe(); close(); };
+  }
+
   /** Add a user-managed XMLTV URL. */
   async addManualEpgSource() {
     const url = await promptText({ title: 'Адрес XMLTV (URL)', placeholder: 'https://example.com/epg.xml или .gz', type: 'url', confirm: 'Далее' });
@@ -99,12 +183,15 @@ export class SettingsScreen extends Screen {
       const refreshNow = await confirmDialog({ title: 'Загрузить телепрограмму сейчас?', message: source.url, confirm: 'Загрузить', cancel: 'Позже' });
       if (refreshNow) {
         toast('Загружаю EPG…');
+        const closeProgress = this.showEpgProgress();
         try {
           await refreshEpgSource(source.id);
           await refreshCatalogEpgMatches();
           toast('Телепрограмма загружена');
         } catch (error) {
           toast('Ошибка EPG: ' + (error.message || error), 'error');
+        } finally {
+          closeProgress();
         }
       }
     } catch (error) {
@@ -470,8 +557,14 @@ export class SettingsScreen extends Screen {
     items.push(this.picker('epgRefresh', 'Обновлять телепрограмму', Object.keys(REFRESH_POLICIES).map((k) => ({ label: REFRESH_POLICIES[k].label, value: k }))));
     items.push(this.row('epgRefreshNow', 'Обновить телепрограмму сейчас', 'Все включённые источники', async () => {
       toast('Обновление телепрограммы…');
-      const results = await refreshAllEpgSources();
-      await refreshCatalogEpgMatches();
+      const closeProgress = this.showEpgProgress();
+      let results;
+      try {
+        results = await refreshAllEpgSources();
+        await refreshCatalogEpgMatches();
+      } finally {
+        closeProgress();
+      }
       const ok = results.filter((item) => item.ok).length;
       const failed = results.length - ok;
       toast(failed ? `EPG обновлено: ${ok}, ошибок: ${failed}` : `EPG обновлено: ${ok}` , failed ? 'error' : '');

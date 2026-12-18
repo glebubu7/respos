@@ -1449,3 +1449,78 @@ body.no-sidebar .content {
   min-height: 1.5rem;
   color: var(--signal, #42d6a4);
 }
+
+/* Live EPG download and import progress */
+.epg-import-panel {
+  width: 58rem;
+  max-width: 90vw;
+}
+.epg-import-source {
+  margin-top: .5rem;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.epg-import-stage {
+  margin: 1.1rem 0 .55rem;
+  color: var(--signal, #42d6a4);
+  font-size: 1.1rem;
+}
+.epg-import-track {
+  height: .8rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgba(255,255,255,.13);
+}
+.epg-import-fill {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--signal, #42d6a4);
+  transition: width .2s ease;
+}
+.epg-import-track.indeterminate .epg-import-fill {
+  width: 35%;
+  animation: epg-import-pulse 1.2s ease-in-out infinite alternate;
+}
+.epg-import-details {
+  margin-top: .65rem;
+  color: var(--muted);
+  font-size: .95rem;
+}
+@keyframes epg-import-pulse {
+  from { transform: translateX(-15%); opacity: .55; }
+  to { transform: translateX(190%); opacity: 1; }
+}
+
+.epg-import-sources {
+  max-height: 30rem;
+  overflow-y: auto;
+}
+.epg-source-progress {
+  padding: .8rem 0;
+  border-bottom: 1px solid rgba(255,255,255,.12);
+}
+.epg-source-progress:last-child {
+  border-bottom: 0;
+}
+.epg-source-progress-name {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.epg-source-progress-stage {
+  margin: .35rem 0;
+  color: var(--signal, #42d6a4);
+  font-size: .95rem;
+}
+.epg-source-progress-details {
+  margin-top: .4rem;
+  color: var(--muted);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.epg-source-progress.has-error .epg-source-progress-stage,
+.epg-source-progress.has-error .epg-source-progress-details {
+  color: var(--warn, #ff8b72);
+}
