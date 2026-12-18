@@ -411,6 +411,10 @@ function fetchEpg(url, opts, onChunk, cb) {
       var pass = new PassThrough();
 
       if (isZip) {
+        if (first.length > maxArchiveBytes) {
+          finish(netError('too-big', 'The EPG ZIP archive exceeds the 32 MB limit.'));
+          return;
+        }
         var zipParts = [first];
         var zipBytes = first.length;
         function finishZip(error) {
