@@ -214,7 +214,7 @@ function commit(sourceId, generation, counts, cb) {
           }
           // The active pointer is now safely switched. Reclaim only the
           // previous generation, never before the new one is committed.
-          if (sourceLocks[key(sourceId)] === generation) delete sourceLocks[key(sourceId)];
+          releaseLock(sourceId, generation);
           if (previous && previous.generation && previous.generation !== generation) {
             removeTree(generationDir(sourceId, previous.generation), function () {
               cb(null, manifest);
