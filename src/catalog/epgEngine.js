@@ -18,7 +18,8 @@ const MAX_CHANNELS = 100000;
 const MAX_PROGRAMME_RECORDS = 1000000;
 // Keep the guide deliberately small for low-quota webOS 1/2 devices.
 // The parser still chooses programmes nearest to the current time.
-const MAX_STORED_PROGRAMMES = 3000;
+// Diagnostic build: persist only 100 real programme records to isolate quota failures.
+const MAX_STORED_PROGRAMMES = 100;
 const MAX_TITLE_LENGTH = 240;
 const MAX_DESCRIPTION_LENGTH = 160;
 let generationSequence = 0;
