@@ -232,3 +232,29 @@ test('reports an interrupted HTTP response instead of accepting a partial XMLTV 
     });
   });
 });
+
+
+test('recognises ZIP when the PK prefix arrives in separate network packets', async () => {
+  const xml = '<tv><channel id="split"><display-name>Split ZIP</display-name></channel></tv>';
+  const archive = makeZip('guide.xml', xml, 8);
+  await withServer((req, res) => {
+    res.write(archive.subarray(0, 2));
+    setTimeout(() => {
+      res.write(archive.subarray(2, 3));
+      setTimeout(() => res.end(archive.subarray(3)), 20);
+    }, 20);
+  }, async (url) => {
+    assert.equal(await download(url, { chunkChars: 13 }), xml);
+  });
+});
+
+test('recognises ZIP when the first network packet contains three signature bytes', async () => {
+  const xml = '<tv><channel id="split3"><display-name>Split three</display-name></channel></tv>';
+  const archive = makeZip('guide.xml', xml, 8);
+  await withServer((req, res) => {
+    res.write(archive.subarray(0, 3));
+    setTimeout(() => res.end(archive.subarray(3)), 20);
+  }, async (url) => {
+    assert.equal(await download(url, { chunkChars: 13 }), xml);
+  });
+});
