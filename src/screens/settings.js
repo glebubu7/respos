@@ -26,7 +26,7 @@ import {
   PROJECT, UPSTREAM, aboutContent,
 } from './about.js';
 import { showLink } from '../ui/linkDialog.js';
-import { getEpgChannelList, getEpgStatus, refreshEpgSource, removeEpgSourceData } from '../catalog/epgEngine.js';
+import { getEpgChannelList, getEpgStatus, refreshEpgSource, removeEpgSourceData, onEpgProgress } from '../catalog/epgEngine.js';
 import { addEpgSource, listEpgSources, setEpgSourceEnabled, removeEpgSource, resetEpgSources } from '../catalog/epgSources.js';
 import { refreshAllEpgSources } from '../catalog/epgScheduler.js';
 import { lunaCall } from '../net/luna.js';
@@ -39,6 +39,11 @@ export class SettingsScreen extends Screen {
     this.section = 'settings';
     this.el.className = 'screen list-screen no-scroll';
     this.listEl = h('div', { class: 'settings-list scroll-y nav-group' });
+    this.epgProgressState = null;
+    onEpgProgress((sourceId, progress) => {
+      this.epgProgressState = progress;
+      if (this.section === 'settings') this.render();
+    });
     this.el.appendChild(h('header', { class: 'page-header' }, [
       h('div', { class: 'page-heading' }, [h('h1', { class: 'page-title' }, 'Настройки')]),
     ]));
@@ -467,6 +472,26 @@ export class SettingsScreen extends Screen {
     }));
 
     section('Телепрограмма (EPG)');
+    if (this.epgProgressState) {
+      const progress = this.epgProgressState;
+      const stages = {
+        download: 'Загрузка файла',
+        'parse-store': 'Разбор XMLTV и сохранение',
+        validate: 'Проверка целостности',
+        complete: 'Готово',
+      };
+      const megabytes = (progress.bytesProcessed / (1024 * 1024)).toFixed(1);
+      items.push(h('div', { class: 'epg-progress-row' }, [
+        h('div', { class: 'epg-progress-caption' }, [
+          h('span', { class: 'epg-progress-title' }, 'EPG: ' + progress.sourceName),
+          h('span', { class: 'epg-progress-stage' }, (stages[progress.stage] || 'Обработка')
+            + ' · ' + megabytes + ' МБ · ' + progress.channels + ' каналов · ' + progress.programmes + ' передач'),
+        ]),
+        h('div', { class: 'epg-progress-track' }, [
+          h('div', { class: 'epg-progress-fill' }),
+        ]),
+      ]));
+    }
     items.push(this.picker('epgRefresh', 'Обновлять телепрограмму', Object.keys(REFRESH_POLICIES).map((k) => ({ label: REFRESH_POLICIES[k].label, value: k }))));
     items.push(this.row('epgRefreshNow', 'Обновить телепрограмму сейчас', 'Все включённые источники', async () => {
       toast('Обновление телепрограммы…');
