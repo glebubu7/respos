@@ -1,4 +1,4 @@
-name: Build Respos 1.2.0 IPK
+name: Build Respos build010 IPK
 
 on:
   workflow_dispatch:
@@ -52,7 +52,7 @@ jobs:
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build009-epg-rebuild
+          name: respos-1.2.0-build010
           path: |
             out/respos_1.2.0_all.ipk
             out/respos.manifest.json
