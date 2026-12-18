@@ -7,6 +7,7 @@
  */
 import { openDb, request, transaction } from '../store/db.js';
 import { fetchText } from '../net/http.js';
+import { listIconSources } from './iconSources.js';
 
 export const CHANNEL_ICONS_URL = 'http://epg.one/epg2.xml';
 const STORE_ID = 'epg-one';
@@ -175,12 +176,27 @@ export async function refreshChannelIcons(channels, force) {
       applyChannelIcons(channels);
       return { channels: Object.keys(iconMap).filter((k) => k.indexOf('id:') === 0).length, cached: true };
     }
-    const xml = await fetchText(CHANNEL_ICONS_URL, { stopAt: '<programme', preferService: true });
-    const parsed = parseChannelIcons(xml);
-    if (!parsed.channels) throw new Error('В XML не найдены каналы с логотипами.');
-    iconMap = parsed.map;
+    const sources = listIconSources();
+    const merged = Object.create(null);
+    let totalChannels = 0;
+    const errors = [];
+    for (const source of sources) {
+      try {
+        const xml = await fetchText(source.url, { stopAt: '<programme', preferService: true });
+        const parsed = parseChannelIcons(xml);
+        if (!parsed.channels) throw new Error('В XML не найдены каналы с логотипами.');
+        Object.keys(parsed.map).forEach((key) => {
+          // The first configured source wins, later sources fill missing logos.
+          if (!Object.prototype.hasOwnProperty.call(merged, key)) merged[key] = parsed.map[key];
+          else if (merged[key] === null && parsed.map[key]) merged[key] = parsed.map[key];
+        });
+        totalChannels += parsed.channels;
+      } catch (error) { errors.push(source.name + ': ' + (error.message || error)); }
+    }
+    if (!totalChannels) throw new Error(errors.length ? errors.join('; ') : 'Нет доступных источников логотипов.');
+    iconMap = merged;
     loaded = true;
-    const saved = await saveChannelIconMap(iconMap, parsed.channels);
+    const saved = await saveChannelIconMap(iconMap, totalChannels);
     if (!saved) {
       // The logos are already available in RAM and have been applied below.
       // Do not discard a successful download just because persistent storage
@@ -189,7 +205,7 @@ export async function refreshChannelIcons(channels, force) {
       throw new Error('Иконки загружены и показаны, но телевизор не смог сохранить их в памяти. Попробуйте очистить кэш логотипов или освободить место.');
     }
     applyChannelIcons(channels);
-    return { channels: parsed.channels, cached: false };
+    return { channels: totalChannels, cached: false, errors };
   })();
   try { return await refreshJob; } finally { refreshJob = null; }
 }
