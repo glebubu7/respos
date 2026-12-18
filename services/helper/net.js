@@ -302,7 +302,7 @@ function extractZipXml(archive, maxBytes) {
  * GZIP remains streamed; ZIP is integrity-checked before XML is delivered.
  */
 function fetchEpg(url, opts, onChunk, cb) {
-  var maxBytes = opts.maxBytes || 256 * 1024 * 1024;
+  var maxBytes = opts.maxBytes || 512 * 1024 * 1024;
   var chunkChars = opts.chunkChars || 128 * 1024;
   var headers = {
     'User-Agent': opts.userAgent || 'Respos (webOS)',
