@@ -1452,7 +1452,8 @@ body.no-sidebar .content {
 
 /* Live EPG download and import progress */
 .epg-import-panel {
-  width: min(58rem, 90vw);
+  width: 58rem;
+  max-width: 90vw;
 }
 .epg-import-source {
   margin-top: .5rem;
