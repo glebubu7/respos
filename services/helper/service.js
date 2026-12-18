@@ -160,6 +160,14 @@ service.register('epgBegin', function (message) {
   });
 });
 
+service.register('epgTouch', function (message) {
+  var p = message.payload || {};
+  epgStore.touch(p.sourceId, p.generation, function (err) {
+    if (err) { fail(message, err); return; }
+    message.respond({ returnValue: true });
+  });
+});
+
 service.register('epgWriteChannels', function (message) {
   var p = message.payload || {};
   if (!Array.isArray(p.records) || p.records.length > 500) {
