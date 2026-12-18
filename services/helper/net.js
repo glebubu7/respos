@@ -300,7 +300,7 @@ function fetchEpg(url, opts, onChunk, cb) {
     'Accept-Encoding': 'gzip, deflate',
   };
 
-  open(url, headers, 30000, function (err, res) {
+  open(url, headers, 300000, function (err, res) {
     if (err) {
       cb(err);
       return;
@@ -460,9 +460,15 @@ function fetchEpg(url, opts, onChunk, cb) {
       prefixLength += data.length;
       if (prefixLength < 2) return;
 
+      // ZIP signatures start with "PK", but unlike GZIP (two-byte magic),
+      // the complete ZIP signature needs four bytes. Do not classify a
+      // fragmented "PK" prefix as plain XML.
+      var head = Buffer.concat(prefix, prefixLength);
+      if (head[0] === 0x50 && head[1] === 0x4b && prefixLength < 4) return;
+
       source.pause();
       source.removeListener('data', inspectPrefix);
-      startStream(Buffer.concat(prefix, prefixLength), false);
+      startStream(head, false);
       prefix = [];
     }
 
