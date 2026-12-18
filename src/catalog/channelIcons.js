@@ -124,7 +124,7 @@ export async function loadChannelIcons() {
 }
 
 /** Store each channel-id/name lookup separately, avoiding one huge IDB value. */
-async function saveChannelIconMap(map) {
+async function saveChannelIconMap(map, channelCount) {
   const entries = Object.keys(map).map((key) => ({ id: key, value: map[key] }));
   const cleared = await transaction('channelIcons', 'readwrite', (tx) => {
     tx.objectStore('channelIcons').clear();
@@ -141,7 +141,12 @@ async function saveChannelIconMap(map) {
     });
     if (saved === null) return false;
   }
-  return true;
+  // Keep refresh metadata separate from lookup entries so the 24-hour cache
+  // policy continues to work with the new per-record layout.
+  const metadata = await request('channelIcons', 'readwrite', (store) => store.put({
+    id: STORE_ID, updatedAt: Date.now(), channels: channelCount,
+  }));
+  return metadata !== null;
 }
 
 function findIcon(channel) {
@@ -175,7 +180,7 @@ export async function refreshChannelIcons(channels, force) {
     if (!parsed.channels) throw new Error('В XML не найдены каналы с логотипами.');
     iconMap = parsed.map;
     loaded = true;
-    const saved = await saveChannelIconMap(iconMap);
+    const saved = await saveChannelIconMap(iconMap, parsed.channels);
     if (!saved) {
       // The logos are already available in RAM and have been applied below.
       // Do not discard a successful download just because persistent storage
