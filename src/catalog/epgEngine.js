@@ -398,6 +398,10 @@ export async function refreshEpgSource(sourceOrId) {
     await flushPending(true);
 
     await activateGeneration(source.id, generation, counts, fileStorage ? 'file' : 'indexeddb');
+    // Once the file generation is active, reclaim stale IndexedDB EPG rows
+    // left by earlier interrupted imports. The active file generation itself
+    // is represented by metadata only and is never deleted by this sweep.
+    if (fileStorage) compactEpgStorage().catch(() => {});
     if (previous && previous.generation !== generation) {
       // Cleanup is deliberately after activation. Cleanup failure must not
       // make a successfully imported guide appear to have failed.
