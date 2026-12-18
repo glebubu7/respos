@@ -11,7 +11,6 @@ var Service = require('webos-service');
 var pkg = require('./package.json');
 var net = require('./net');
 var lan = require('./lan');
-var XmltvParser = require('./xmltv').XmltvParser;
 
 var service = new Service(pkg.name);
 
@@ -335,6 +334,15 @@ service.register('epgRemoveSource', function (message) {
 var activeEpgImports = Object.create(null);
 service.register('epgImport', function (message) {
   var p = message.payload || {};
+  var XmltvParser;
+  // Load the EPG parser only for EPG work. A parser/module problem must never
+  // prevent the helper from starting its independent phone setup HTTP server.
+  try {
+    XmltvParser = require('./xmltv').XmltvParser;
+  } catch (parserLoadError) {
+    respondEpgError(message, parserLoadError);
+    return;
+  }
   if (!p.url || !p.sourceId || !p.generation) {
     message.respond({ returnValue: false, errorCode: 'params', errorText: 'EPG source, generation and URL are required.' });
     return;
