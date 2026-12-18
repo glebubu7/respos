@@ -180,6 +180,8 @@ export class SettingsScreen extends Screen {
           toast('Телепрограмма загружена');
         } catch (error) {
           toast('Ошибка EPG: ' + (error.message || error), 'error');
+        } finally {
+          closeProgress();
         }
       }
     } catch (error) {
