@@ -39,3 +39,9 @@ test('XMLTV timezone offsets are converted to UTC milliseconds', () => {
   );
   assert.equal(parseXmltvDate('20261318120000 +0300'), null);
 });
+
+test('helper parser stays within the ES5 syntax accepted by older webOS services', async () => {
+  const fs = await import('node:fs/promises');
+  const source = await fs.readFile(new URL('../services/helper/xmltv.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /=>|\b(?:const|let|class)\s+[A-Za-z_$]/);
+});
