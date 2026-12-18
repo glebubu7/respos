@@ -230,7 +230,9 @@ function commit(sourceId, generation, counts, cb) {
 
 function abort(sourceId, generation, cb) {
   removeTree(stageDir(sourceId, generation), function (err) {
-    if (sourceLocks[key(sourceId)] === generation) delete sourceLocks[key(sourceId)];
+    // Locks are objects ({ generation, touchedAt }), not generation strings.
+    // Compare through the shared helper or failed imports leave a stale lock.
+    releaseLock(sourceId, generation);
     cb(err);
   });
 }
