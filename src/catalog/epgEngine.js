@@ -12,7 +12,7 @@ import { XMLTVStreamParser } from './xmltvStreamParser.ts';
 import { listEpgSources } from './epgSources.js';
 import { programmeWindow, programmesInRange } from './epgQuery.js';
 import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
-import { hasLunaBus } from '../net/luna.js';
+import { hasLunaBus, lunaCall } from '../net/luna.js';
 import {
   beginEpgFileGeneration, writeEpgFileBatch,
   readEpgFileChannels, readEpgFileProgrammes, removeEpgFileGeneration,
@@ -376,27 +376,41 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
   });
 
   try {
+    let counts;
     if (fileStorage) {
-      await beginEpgFileGeneration(
-        source.id, generation,
-        previous && previous.storage === 'file' ? previous.generation : ''
-      );
+      // On webOS, the helper performs the entire HTTP -> decompress -> parse
+      // -> staging-file pipeline. No XML payload or per-chunk ACK crosses Luna.
+      const imported = await lunaCall('epgImport', {
+        url: source.url,
+        sourceId: source.id,
+        generation,
+        keepGeneration: previous && previous.storage === 'file' ? previous.generation : '',
+        maxBytes: 64 * 1024 * 1024,
+        maxArchiveBytes: 32 * 1024 * 1024,
+      }, 900000);
+      if (!imported || imported.returnValue !== true || imported.validated !== true) {
+        throw new Error(imported && imported.errorText || 'The helper could not validate the EPG file.');
+      }
+      channelSequence = Number(imported.channels) || 0;
+      programmeSequence = Number(imported.programmes) || 0;
+      counts = { channels: channelSequence, programmes: programmeSequence };
+      if (!counts.channels || !counts.programmes) {
+        throw new Error('The EPG file contains no usable channel programme data.');
+      }
+    } else {
+      await fetchEpg(source.url, async (chunk) => {
+        parser.write(chunk);
+        await flushPending(false);
+      });
+      parser.finish();
+      if (parser.stats.incomplete) throw new Error('The XMLTV document is incomplete.');
+      if (parser.stats.malformed) {
+        throw new Error('The XMLTV document contains malformed elements (' + parser.stats.malformed + ').');
+      }
+      counts = { channels: channelSequence, programmes: programmeSequence };
+      if (!counts.channels) throw new Error('The EPG file contains no valid channels.');
+      await flushPending(true);
     }
-    await fetchEpg(source.url, async (chunk) => {
-      parser.write(chunk);
-      // The helper pauses the HTTP stream until this callback resolves and
-      // the client acknowledges the chunk. Only a small partial batch remains
-      // in memory while IndexedDB commits complete batches.
-      await flushPending(false);
-    });
-    parser.finish();
-    if (parser.stats.incomplete) throw new Error('The XMLTV document is incomplete.');
-    if (parser.stats.malformed) {
-      throw new Error('The XMLTV document contains malformed elements (' + parser.stats.malformed + ').');
-    }
-    const counts = { channels: channelSequence, programmes: programmeSequence };
-    if (!counts.channels) throw new Error('The EPG file contains no valid channels.');
-    await flushPending(true);
 
     await activateGeneration(source.id, generation, counts, fileStorage ? 'file' : 'indexeddb');
     // Once the file generation is active, reclaim stale IndexedDB EPG rows
