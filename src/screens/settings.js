@@ -104,6 +104,7 @@ export class SettingsScreen extends Screen {
     const stages = {
       connect: 'Подключение к серверу',
       download: 'Загрузка файла',
+      decompress: 'Распаковка GZIP / ZIP',
       parse: 'Обработка XMLTV',
       storage: 'Сохранение в базу данных',
       complete: 'Источник успешно обновлён',
