@@ -9,7 +9,7 @@ var path = require('path');
 
 var ROOT = '/media/internal/respos-epg';
 var sourceLocks = Object.create(null);
-var LOCK_TTL_MS = 5 * 60 * 1000;
+var LOCK_TTL_MS = 90 * 1000;
 
 function lockOwner(sourceId, generation) {
   var lock = sourceLocks[key(sourceId)];
@@ -150,6 +150,14 @@ function begin(sourceId, generation, cb) {
   });
 }
 
+function touch(sourceId, generation, cb) {
+  if (!lockOwner(sourceId, generation)) {
+    cb(storeError('This EPG import has expired. Start the update again.', 'expired'));
+    return;
+  }
+  cb(null);
+}
+
 function writeChannels(sourceId, generation, records, cb) {
   if (!lockOwner(sourceId, generation)) { cb(storeError('This EPG import has expired. Start the update again.', 'expired')); return; }
   var dir = stageDir(sourceId, generation);
@@ -280,6 +288,7 @@ function removeSource(sourceId, cb) {
 
 module.exports = {
   begin: begin,
+  touch: touch,
   writeChannels: writeChannels,
   writeProgrammes: writeProgrammes,
   commit: commit,
