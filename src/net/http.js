@@ -176,7 +176,11 @@ export async function fetchEpg(url, onChunk) {
       throw new NetError('timeout', 'The EPG server took too long to answer.');
     }
     if (e.code === 'network') {
-      throw new NetError('network', 'The EPG server could not be reached.');
+      // Preserve the helper's low-level reason (ENOTFOUND, ECONNREFUSED,
+      // EHOSTUNREACH, ECONNRESET, etc.) so TV-side network failures are
+      // diagnosable instead of collapsing every case into one message.
+      const detail = e.message ? String(e.message) : 'unknown network error';
+      throw new NetError('network', `The EPG server could not be reached (${detail}).`);
     }
     throw new NetError('service', e.message || 'The EPG helper service failed.');
   }
