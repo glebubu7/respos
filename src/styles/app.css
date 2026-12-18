@@ -1538,3 +1538,36 @@ body.no-sidebar .content {
   from { transform: translateX(-110%); }
   to { transform: translateX(310%); }
 }
+
+/* Persistent QR access in the settings header (not a modal). */
+.settings-header { align-items: center; }
+.phone-setup-inline {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  flex-shrink: 0;
+  max-width: 24rem;
+  padding: .45rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--surface);
+}
+.phone-setup-inline-qr {
+  display: block;
+  width: 5.4rem;
+  height: 5.4rem;
+  padding: .2rem;
+  background: #fff;
+  border-radius: .3rem;
+}
+.phone-setup-inline-copy {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+  min-width: 0;
+  font-size: .8rem;
+}
+.phone-setup-inline-copy strong { color: var(--text); }
+.phone-setup-inline-copy span { color: var(--muted); }
+.phone-setup-inline-url { overflow-wrap: anywhere; }
+.phone-setup-inline-status { color: var(--muted); font-size: .8rem; }
