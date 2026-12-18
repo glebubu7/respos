@@ -29,6 +29,7 @@ import { showLink } from '../ui/linkDialog.js';
 import { getEpgChannelList, getEpgStatus, refreshEpgSource, removeEpgSourceData } from '../catalog/epgEngine.js';
 import { addEpgSource, listEpgSources, setEpgSourceEnabled, removeEpgSource, resetEpgSources } from '../catalog/epgSources.js';
 import { refreshAllEpgSources } from '../catalog/epgScheduler.js';
+import { onEpgProgress } from '../catalog/epgProgress.js';
 import { lunaCall } from '../net/luna.js';
 import qrcode from 'qrcode-generator';
 import { getEpgMappings, setEpgMapping, removeEpgMapping, resetEpgMappings } from '../catalog/epgMatch.js';
@@ -84,6 +85,69 @@ export class SettingsScreen extends Screen {
       updateSettings({ [key]: v });
       setTimeout(() => this.render(), 50);
     }, hint);
+  }
+
+  /** Shows real-time EPG transfer and import progress without blocking the TV UI. */
+  showEpgProgress() {
+    const source = h('p', { class: 'dialog-message epg-import-source' }, 'Подготовка источника…');
+    const stage = h('p', { class: 'epg-import-stage' }, 'Подключение');
+    const track = h('div', { class: 'epg-import-track' }, [
+      h('div', { class: 'epg-import-fill' }),
+    ]);
+    const fill = track.firstChild;
+    const details = h('p', { class: 'epg-import-details' }, 'Ожидание данных…');
+    const counts = h('p', { class: 'epg-import-details' }, '');
+    const panel = h('div', { class: 'dialog-panel epg-import-panel' }, [
+      h('h2', { class: 'dialog-title' }, 'Обновление телепрограммы'),
+      source, stage, track, details, counts,
+    ]);
+    const stages = {
+      connect: 'Подключение к серверу',
+      download: 'Загрузка файла',
+      parse: 'Обработка XMLTV',
+      storage: 'Сохранение в базу данных',
+      complete: 'Источник успешно обновлён',
+      error: 'Ошибка обновления',
+    };
+    let previousLoaded = 0;
+    let previousAt = Date.now();
+    let speed = 0;
+    const unsubscribe = onEpgProgress((progress) => {
+      source.textContent = progress.name || 'Источник EPG';
+      stage.textContent = stages[progress.stage] || 'Обработка';
+      if (progress.stage === 'download') {
+        const loaded = progress.loadedBytes || 0;
+        const now = Date.now();
+        const elapsed = Math.max(1, now - previousAt);
+        if (loaded >= previousLoaded) speed = (loaded - previousLoaded) * 1000 / elapsed;
+        previousLoaded = loaded;
+        previousAt = now;
+        const total = progress.totalBytes || 0;
+        const percent = total > 0 ? Math.min(100, loaded / total * 100) : 0;
+        fill.style.width = total > 0 ? percent.toFixed(1) + '%' : '35%';
+        if (!total) track.classList.add('indeterminate');
+        else track.classList.remove('indeterminate');
+        const size = (loaded / 1048576).toFixed(1) + ' МБ';
+        const rate = speed >= 1048576 ? (speed / 1048576).toFixed(2) + ' МБ/с' : (speed / 1024).toFixed(0) + ' КБ/с';
+        const remaining = total > loaded && speed > 0 ? ' · осталось около ' + Math.ceil((total - loaded) / speed) + ' с' : '';
+        details.textContent = total > 0
+          ? percent.toFixed(1) + '% · ' + size + ' / ' + (total / 1048576).toFixed(1) + ' МБ · ' + rate + remaining
+          : size + ' загружено · ' + rate;
+      } else if (progress.stage === 'storage' || progress.stage === 'complete') {
+        track.classList.remove('indeterminate');
+        if (progress.stage === 'complete') fill.style.width = '100%';
+        details.textContent = progress.stage === 'complete' ? 'Загрузка и сохранение завершены.' : 'Сохранение порциями, интерфейс доступен.';
+        if (progress.channels || progress.programmes) {
+          counts.textContent = 'Каналов: ' + (progress.channels || 0) + ' · программ: ' + (progress.programmes || 0);
+        }
+      } else if (progress.stage === 'error') {
+        details.textContent = progress.error || 'Не удалось обновить источник.';
+      } else {
+        details.textContent = 'Ожидание ответа сервера…';
+      }
+    });
+    const close = openModal(panel, { onDismiss: unsubscribe });
+    return () => { unsubscribe(); close(); };
   }
 
   /** Add a user-managed XMLTV URL. */
@@ -470,8 +534,14 @@ export class SettingsScreen extends Screen {
     items.push(this.picker('epgRefresh', 'Обновлять телепрограмму', Object.keys(REFRESH_POLICIES).map((k) => ({ label: REFRESH_POLICIES[k].label, value: k }))));
     items.push(this.row('epgRefreshNow', 'Обновить телепрограмму сейчас', 'Все включённые источники', async () => {
       toast('Обновление телепрограммы…');
-      const results = await refreshAllEpgSources();
-      await refreshCatalogEpgMatches();
+      const closeProgress = this.showEpgProgress();
+      let results;
+      try {
+        results = await refreshAllEpgSources();
+        await refreshCatalogEpgMatches();
+      } finally {
+        closeProgress();
+      }
       const ok = results.filter((item) => item.ok).length;
       const failed = results.length - ok;
       toast(failed ? `EPG обновлено: ${ok}, ошибок: ${failed}` : `EPG обновлено: ${ok}` , failed ? 'error' : '');
