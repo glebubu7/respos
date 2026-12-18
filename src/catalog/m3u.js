@@ -134,13 +134,8 @@ export function parseM3U(text, opts) {
     if (line.charCodeAt(0) === 35) { // '#'
       const upper = line.slice(0, 12).toUpperCase();
       if (upper.indexOf('#EXTM3U') === 0) {
-        const h = parseAttributes(line.slice(7));
-        ['x-tvg-url', 'url-tvg', 'tvg-url'].forEach((key) => {
-          (h[key] || '').split(',').forEach((url) => {
-            const value = url.trim();
-            if (value && epgUrls.indexOf(value) < 0) epgUrls.push(value);
-          });
-        });
+        // Playlist-declared XMLTV URLs are deliberately ignored. EPG sources
+        // are managed separately by the user in Settings.
       } else if (upper.indexOf('#EXTINF:') === 0) {
         const { attrText, title } = splitExtinf(line.slice(8));
         const attrs = parseAttributes(attrText);
@@ -190,6 +185,6 @@ export function parseM3U(text, opts) {
     }
   }
   return {
-    entries, epgUrl: epgUrls[0] || '', epgUrls, truncated, isM3u,
+    entries, epgUrl: '', epgUrls: [], truncated, isM3u,
   };
 }

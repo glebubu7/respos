@@ -10,7 +10,7 @@ function load() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed && Array.isArray(parsed.list)) return parsed.list;
+    if (parsed && Array.isArray(parsed.list)) return parsed.list.filter((item) => item && item.kind === 'manual');
   } catch (e) {
     // Use an empty list when storage is unavailable or corrupted.
   }
@@ -106,37 +106,9 @@ export function addEpgSource(name, url) {
  * Synchronises URLs discovered in one playlist.
  * Manual sources are never removed or overwritten.
  */
-export function syncDiscoveredEpg(playlistId, urls) {
-  if (!playlistId) throw new Error('Playlist ID is required.');
-
-  const id = String(playlistId);
-  const cleanUrls = [];
-  (Array.isArray(urls) ? urls : [urls]).forEach((value) => {
-    if (!value) return;
-    try {
-      const url = normaliseEpgUrl(value);
-      if (cleanUrls.indexOf(url) < 0) cleanUrls.push(url);
-    } catch (e) {
-      // Ignore invalid addresses discovered in a playlist.
-    }
-  });
-
-  const before = JSON.stringify(sources);
-  sources = sources.filter((item) => !(item.kind === 'discovered' && item.playlistId === id));
-
-  cleanUrls.forEach((url) => {
-    if (sources.some((item) => item.url === url)) return;
-    sources.push({
-      id: `epg-auto-${encodeURIComponent(id)}-${cleanUrls.indexOf(url)}`,
-      kind: 'discovered',
-      playlistId: id,
-      name: defaultName(url),
-      url,
-      enabled: true,
-    });
-  });
-
-  if (JSON.stringify(sources) !== before) save();
+export function syncDiscoveredEpg() {
+  // Automatic EPG discovery from M3U playlists is intentionally disabled.
+  // Only sources explicitly added by the user are retained.
   return listEpgSources();
 }
 

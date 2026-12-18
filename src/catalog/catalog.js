@@ -19,7 +19,6 @@ import {
   buildChannels, facets, languageCompanionUrl, languageMap, prepare,
 } from './model.js';
 import { activeSource, getSource } from './sources.js';
-import { syncDiscoveredEpg } from './epgSources.js';
 import { REFRESH_POLICIES, getSettings } from '../settings.js';
 import { refreshDueEpgSources } from './epgScheduler.js';
 import { getEpgMatches } from './epgEngine.js';
@@ -265,11 +264,8 @@ async function doRefresh(sourceId) {
     };
     writeMeta(all);
 
-    // Update only URLs discovered in this successfully loaded playlist.
-    // Manually added EPG sources and other playlists remain untouched.
-    syncDiscoveredEpg(sourceId, parsed.epgUrls || (parsed.epgUrl ? [parsed.epgUrl] : []));
-    // EPG has its own policy and timestamp; a playlist refresh does not force
-    // an already-fresh guide to download again.
+    // Playlist refreshes never discover or download EPG URLs.
+    // Independently configured manual EPG sources keep their own schedule.
     refreshDueEpgSources().then(() => refreshCatalogEpgMatches()).catch(() => {});
 
     if (isActive()) {

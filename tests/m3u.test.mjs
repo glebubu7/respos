@@ -49,7 +49,8 @@ test('kodi header suffix', () => {
 test('parses a playlist', () => {
   const r = parseM3U(SAMPLE);
   assert.equal(r.isM3u, true);
-  assert.equal(r.epgUrl, 'https://example.com/guide.xml');
+  assert.equal(r.epgUrl, '');
+  assert.deepEqual(r.epgUrls, [], 'playlist EPG URLs are ignored');
   assert.equal(r.entries.length, 7);
   const rtp = r.entries[2];
   assert.equal(rtp.name, 'RTP 1, Lisboa (576p) [Not 24/7]');
