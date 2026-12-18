@@ -66,6 +66,8 @@ export class PlayerScreen extends Screen {
     this.popError = null;
     this.epgTimer = null;
     this.epgRequest = 0;
+    /** Channels that failed during this player session; used for silent auto-skip. */
+    this.autoFailedChannels = new Set();
 
     this.video = h('video', { class: 'player-video', autoplay: true, preload: 'auto' });
     this.tuneEl = h('div', { class: 'tune-overlay' });
@@ -179,6 +181,8 @@ export class PlayerScreen extends Screen {
 
   /** Starts the current channel from its preferred stream. */
   tuneChannel() {
+    this.clearTimer('auto-skip');
+    this.clearTimer('auto-return');
     const ch = this.channel();
     if (!ch) return;
     lastPlayed.key = ch.k;
@@ -191,7 +195,7 @@ export class PlayerScreen extends Screen {
       this.gen += 1;
       this.stopVideo();
       this.showTuning(false);
-      this.showError();
+      this.skipFailedChannel();
       return;
     }
 
@@ -209,7 +213,7 @@ export class PlayerScreen extends Screen {
       this.gen += 1;
       this.stopVideo();
       this.showTuning(false);
-      this.showError();
+      this.skipFailedChannel();
       return;
     }
 
@@ -264,6 +268,7 @@ export class PlayerScreen extends Screen {
     workingStream.set(ch.k, this.streamIndex);
     addRecent(src, ch);
     setFailed(src, ch.k, false);
+    this.autoFailedChannels.delete(ch.k);
     this.updateStats();
   }
 
@@ -327,12 +332,46 @@ export class PlayerScreen extends Screen {
       this.tuneStream(next);
       return;
     }
+    this.skipFailedChannel();
+  }
+
+  /**
+   * Silently move past a channel whose every stream failed.
+   * Public playlists routinely contain dead links; a modal for each one
+   * interrupts normal channel surfing. We try every other channel once.
+   */
+  skipFailedChannel() {
+    const ch = this.channel();
+    if (!ch) return;
+    this.clearTimer('tune');
+    this.clearTimer('stall');
     this.gen += 1;
     this.stopVideo();
     this.showTuning(false);
     this.bufferEl.classList.remove('visible');
+    this.autoFailedChannels.add(ch.k);
     setFailed(catalog.source ? catalog.source.id : '', ch.k, true);
-    this.showError();
+
+    for (let step = 1; step < this.list.length; step += 1) {
+      const candidate = (this.index + step) % this.list.length;
+      const next = this.list[candidate];
+      if (!next || this.autoFailedChannels.has(next.k) || next.available === false) continue;
+      if (!Array.isArray(next.s) || !next.s.some((stream) => stream && stream.u)) continue;
+
+      this.index = candidate;
+      this.streamIndex = 0;
+      this.attempts = [];
+      this.tried = new Set();
+      toast(`${ch.n}: поток недоступен. Переключаем канал…`);
+      this.showBanner();
+      this.showTuning(true);
+      this.setTimer('auto-skip', 700, () => this.tuneChannel());
+      return;
+    }
+
+    this.hideError();
+    toast('Не удалось найти работающий канал в этом списке. Возвращаемся к списку каналов.');
+    this.setTimer('auto-return', 2400, () => this.router.back());
   }
 
   // -------------------------------------------------------------------------
@@ -341,6 +380,8 @@ export class PlayerScreen extends Screen {
 
   /** Moves to the next (+1) or previous (-1) channel of the list. */
   zap(delta) {
+    this.clearTimer('auto-skip');
+    this.clearTimer('auto-return');
     if (this.list.length < 2) return;
 
     const start = this.index;
