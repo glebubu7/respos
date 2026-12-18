@@ -14,8 +14,11 @@ import { programmeWindow, programmesInRange } from './epgQuery.js';
 import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
 
 const BATCH_SIZE = 250;
-const MAX_CHANNELS = 100000;
-const MAX_PROGRAMMES = 1000000;
+const MAX_CHANNELS = 50000;
+const MAX_PROGRAMMES = 250000;
+// Approximate UTF-16 JSON payload budget per new source generation. The
+// previous generation remains active until the new one is fully committed.
+const MAX_STORED_BYTES = 32 * 1024 * 1024;
 // Keep the guide deliberately small for webOS TVs with limited flash storage.
 // A short past window preserves the currently airing programme; seven days
 // ahead is enough for normal EPG browsing without storing months of XMLTV data.
@@ -205,6 +208,14 @@ export async function refreshEpgSource(sourceOrId) {
   const channelIds = Object.create(null);
   let channelSequence = 0;
   let programmeSequence = 0;
+  let storedBytes = 0;
+
+  function accountRecord(record) {
+    storedBytes += JSON.stringify(record).length * 2;
+    if (storedBytes > MAX_STORED_BYTES) {
+      throw new Error('The EPG guide exceeds the 32 MB storage limit. Reduce the guide size or use a smaller EPG source.');
+    }
+  }
 
   async function flushPending(force) {
     while (channels.length >= BATCH_SIZE || (force && channels.length)) {
@@ -224,18 +235,20 @@ export async function refreshEpgSource(sourceOrId) {
   const parser = new XMLTVStreamParser({}, {
     channel(id, item) {
       if (channelIds[id]) return;
-      if (channelSequence >= MAX_CHANNELS) throw new Error('The EPG contains too many channels.');
+      if (channelSequence >= MAX_CHANNELS) throw new Error('The EPG contains too many channels (limit: 50,000).');
       channelIds[id] = true;
       channelSequence += 1;
       const names = [item.name].concat(item.aliases || []).filter(Boolean);
-      channels.push({
+      const record = {
         id: channelRecordId(source.id, generation, id),
         sourceId: source.id,
         generation,
         channelId: id,
         names: names.length ? names : [id],
         icon: item.icon || '',
-      });
+      };
+      accountRecord(record);
+      channels.push(record);
     },
     programme(id, item) {
       const start = item.start.getTime();
@@ -246,7 +259,7 @@ export async function refreshEpgSource(sourceOrId) {
       // main protection against QuotaExceededError on TVs with small storage.
       if (stop < now - EPG_PAST_WINDOW_MS || start > now + EPG_FUTURE_WINDOW_MS) return;
 
-      if (programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes.');
+      if (programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes (limit: 250,000).');
       const title = String(item.title || '').slice(0, MAX_TITLE_LENGTH);
       const description = String(item.description || '').slice(0, MAX_DESCRIPTION_LENGTH);
       const record = {
@@ -264,6 +277,7 @@ export async function refreshEpgSource(sourceOrId) {
       if (item.category) record.categories = [String(item.category).slice(0, 120)];
       if (item.icon) record.icon = String(item.icon).slice(0, 500);
       if (item.catchupId) record.catchupId = item.catchupId;
+      accountRecord(record);
       programmes.push(record);
     },
     // No programme ceiling is configured on the upstream parser, so eviction
