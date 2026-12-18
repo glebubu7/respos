@@ -43,6 +43,16 @@ button:disabled{opacity:.5}
     </form>
   </div>
   <div class="card">
+    <h2>Источники логотипов каналов</h2>
+    <p>Добавляй ссылки на XMLTV-файлы. Respos использует из них только названия каналов и URL логотипов, телепрограмма не загружается.</p>
+    <form id="iconForm">
+      <label for="iconName">Название источника</label><input id="iconName" maxlength="80" placeholder="Например, EPG.ONE">
+      <label for="iconUrl">Ссылка на XML / XML.GZ</label><input id="iconUrl" type="url" required placeholder="https://example.com/epg.xml">
+      <button type="submit">Добавить источник логотипов</button>
+    </form>
+    <div id="iconSources"><p class="empty">Загрузка…</p></div>
+  </div>
+  <div class="card">
     <h2>Плейлисты на телевизоре</h2>
     <div id="playlists"><p class="empty">Загрузка…</p></div>
   </div>
@@ -101,6 +111,21 @@ button:disabled{opacity:.5}
   }
 
   function render() {
+    var iconSources = document.getElementById('iconSources');
+    iconSources.innerHTML = '';
+    var configuredIcons = state.iconSources || [];
+    if (!configuredIcons.length) iconSources.appendChild(el('p', 'empty', 'Источников логотипов пока нет.'));
+    configuredIcons.forEach(function (source) {
+      var item = el('div', 'item');
+      item.appendChild(el('div', '', source.name || 'Источник логотипов'));
+      item.appendChild(el('div', 'small', source.url || ''));
+      if (!source.builtin) item.appendChild(button('Удалить', 'danger', function () {
+        if (confirm('Удалить источник логотипов «' + source.name + '»?')) send({ type: 'removeIconSource', id: source.id });
+      }));
+      else item.appendChild(el('div', 'small', 'Встроенный источник — защищён от удаления'));
+      iconSources.appendChild(item);
+    });
+
     var playlists = document.getElementById('playlists');
     playlists.innerHTML = '';
 
@@ -149,6 +174,16 @@ button:disabled{opacity:.5}
       notify(error.message);
     });
   }
+
+  document.getElementById('iconForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var name = document.getElementById('iconName').value.trim();
+    var address = document.getElementById('iconUrl').value.trim();
+    if (!address) return;
+    send({ type: 'addIconSource', name: name, url: address });
+    document.getElementById('iconUrl').value = '';
+    document.getElementById('iconName').value = '';
+  });
 
   document.getElementById('playlistForm').addEventListener('submit', function (event) {
     event.preventDefault();
