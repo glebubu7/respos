@@ -86,7 +86,7 @@ function validAction(action) {
   if (!action || typeof action !== 'object' || typeof action.type !== 'string') return false;
   var allowed = [
     'addPlaylist', 'updatePlaylist', 'removePlaylist', 'setActivePlaylist',
-    'addEpg', 'toggleEpg', 'removeEpg'
+    'addEpg', 'toggleEpg', 'removeEpg', 'addIconSource', 'removeIconSource'
   ];
   return allowed.indexOf(action.type) >= 0;
 }
@@ -238,6 +238,7 @@ function publish(next) {
   state = {
     sources: Array.isArray(next.sources) ? next.sources : [],
     epgSources: Array.isArray(next.epgSources) ? next.epgSources : [],
+    iconSources: Array.isArray(next.iconSources) ? next.iconSources : [],
     active: String(next.active || ''),
     updatedAt: Date.now()
   };
