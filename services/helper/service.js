@@ -115,14 +115,15 @@ function readEpgLines(file, callback) {
     if (err && err.code === 'ENOENT') { callback(null, []); return; }
     if (err) { callback(err); return; }
     var rows = [];
-    String(text || '').split('\n').forEach(function (line) {
-      if (!line) return;
-      try { rows.push(JSON.parse(line)); } catch (parseErr) {
+    var lines = String(text || '').split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      if (!lines[i]) continue;
+      try { rows.push(JSON.parse(lines[i])); } catch (parseErr) {
         callback(new Error('Stored EPG file is damaged: ' + parseErr.message));
-        rows = null;
+        return;
       }
-    });
-    if (rows) callback(null, rows);
+    }
+    callback(null, rows);
   });
 }
 function respondEpgError(message, err) {
@@ -218,7 +219,7 @@ service.register('epgReadChannels', function (message) {
   readEpgLines(file, function (err, rows) {
     if (err) { respondEpgError(message, err); return; }
     var offset = Math.max(0, Number(p.offset) || 0);
-    var limit = Math.max(1, Math.min(250, Number(p.limit) || 150));
+    var limit = Math.max(1, Math.min(20000, Number(p.limit) || 20000));
     message.respond({ returnValue: true, records: rows.slice(offset, offset + limit), total: rows.length });
   });
 });
