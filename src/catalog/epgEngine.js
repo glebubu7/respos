@@ -22,7 +22,7 @@ const BATCH_SIZE = 250;
 const FILE_STORAGE_AVAILABLE = hasLunaBus();
 // The service-backed filesystem has a separate persistence path from the
 // WebView's IndexedDB quota, so it can safely retain a larger guide.
-const MAX_CHANNELS = FILE_STORAGE_AVAILABLE ? 50000 : 20000;
+const MAX_CHANNELS = 20000;
 const MAX_PROGRAMMES = FILE_STORAGE_AVAILABLE ? 250000 : 60000;
 const MAX_STORED_BYTES = FILE_STORAGE_AVAILABLE ? 128 * 1024 * 1024 : 8 * 1024 * 1024;
 const EPG_PAST_WINDOW_MS = FILE_STORAGE_AVAILABLE ? 24 * 60 * 60 * 1000 : 6 * 60 * 60 * 1000;
@@ -322,7 +322,7 @@ export async function refreshEpgSource(sourceOrId) {
   const parser = new XMLTVStreamParser({}, {
     channel(id, item) {
       if (channelIds[id]) return;
-      if (channelSequence >= MAX_CHANNELS) throw new Error('The EPG contains too many channels (limit: 20,000).');
+      if (channelSequence >= MAX_CHANNELS) throw new Error('The EPG contains too many channels (limit: ' + MAX_CHANNELS + ').');
       channelIds[id] = true;
       channelSequence += 1;
       const names = [item.name].concat(item.aliases || []).filter(Boolean);
@@ -346,7 +346,7 @@ export async function refreshEpgSource(sourceOrId) {
       // main protection against QuotaExceededError on TVs with small storage.
       if (stop < now - EPG_PAST_WINDOW_MS || start > now + EPG_FUTURE_WINDOW_MS) return;
 
-      if (programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes (limit: 60,000).');
+      if (programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes (limit: ' + MAX_PROGRAMMES + ').');
       const title = String(item.title || '').slice(0, MAX_TITLE_LENGTH);
       const description = String(item.description || '').slice(0, MAX_DESCRIPTION_LENGTH);
       const record = {
