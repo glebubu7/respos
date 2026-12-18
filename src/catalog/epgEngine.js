@@ -309,6 +309,30 @@ async function compactEpgStorage() {
 }
 
 /**
+ * Removes legacy IndexedDB EPG rows after a complete file-backed generation
+ * has been activated. Playlist catalogues and logos are in separate stores.
+ */
+async function clearLegacyEpgStorage() {
+  const db = await openDb();
+  if (!db) return false;
+  return new Promise((resolve, reject) => {
+    let tx;
+    try {
+      tx = db.transaction(['epg', 'epgChannels', 'epgMeta'], 'readwrite');
+      tx.objectStore('epg').clear();
+      tx.objectStore('epgChannels').clear();
+      tx.objectStore('epgMeta').clear();
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || new Error('Could not clear legacy EPG storage.'));
+    tx.onabort = () => reject(tx.error || new Error('Legacy EPG storage cleanup was aborted.'));
+  });
+}
+
+/**
  * Refreshes one EPG source.
  * Returns counts and the active generation; throws on download, parse or
  * storage errors without replacing the previously active generation.
@@ -456,7 +480,7 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
     // Once the file generation is active, reclaim stale IndexedDB EPG rows
     // left by earlier interrupted imports. The active file generation itself
     // is represented by metadata only and is never deleted by this sweep.
-    if (fileStorage) compactEpgStorage().catch(() => {});
+    if (fileStorage) clearLegacyEpgStorage().catch(() => {});
     if (previous && previous.generation !== generation) {
       // Cleanup is deliberately after activation. Cleanup failure must not
       // make a successfully imported guide appear to have failed.
