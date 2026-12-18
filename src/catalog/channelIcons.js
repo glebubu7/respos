@@ -136,7 +136,7 @@ export async function refreshChannelIcons(channels, force) {
       applyChannelIcons(channels);
       return { channels: Object.keys(iconMap).filter((k) => k.indexOf('id:') === 0).length, cached: true };
     }
-    const xml = await fetchText(CHANNEL_ICONS_URL);
+    const xml = await fetchText(CHANNEL_ICONS_URL, { stopAt: '<programme', preferService: true });
     const parsed = parseChannelIcons(xml);
     if (!parsed.channels) throw new Error('В XML не найдены каналы с логотипами.');
     iconMap = parsed.map;

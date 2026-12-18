@@ -86,11 +86,11 @@ async function fetchDirect(url) {
  * @param {string} url
  * @returns {Promise<string>}
  */
-async function fetchViaService(url) {
+async function fetchViaService(url, opts) {
   const parts = [];
   let size = 0;
   try {
-    await lunaSubscribe('fetchText', { url, maxBytes: MAX_PLAYLIST_BYTES }, (msg) => {
+    await lunaSubscribe('fetchText', { url, maxBytes: MAX_PLAYLIST_BYTES, stopAt: opts && opts.stopAt }, (msg) => {
       if (typeof msg.chunk === 'string') {
         parts.push(msg.chunk);
         size += msg.chunk.length;
@@ -115,15 +115,22 @@ async function fetchViaService(url) {
  * @param {string} url
  * @returns {Promise<string>}
  */
-export async function fetchText(url) {
+export async function fetchText(url, opts) {
+  const options = opts || {};
+  if (options.preferService && hasLunaBus()) return fetchViaService(url, options);
   try {
-    return await fetchDirect(url);
+    const text = await fetchDirect(url);
+    if (options.stopAt) {
+      const index = text.toLowerCase().indexOf(String(options.stopAt).toLowerCase());
+      return index >= 0 ? text.slice(0, index) : text;
+    }
+    return text;
   } catch (e) {
     if (e.code !== 'cors') throw e;
     if (!hasLunaBus()) {
       throw new NetError('cors', 'The server could not be reached, or it doesn’t let web apps read it. On the TV, Prosper LG TV’s helper service handles such servers.');
     }
-    return fetchViaService(url);
+    return fetchViaService(url, options);
   }
 }
 

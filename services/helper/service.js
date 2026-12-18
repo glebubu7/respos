@@ -31,7 +31,7 @@ service.register('fetchText', function (message) {
     return;
   }
   var seq = 0;
-  net.fetchText(p.url, { maxBytes: p.maxBytes }, function (chunk) {
+  net.fetchText(p.url, { maxBytes: p.maxBytes, stopAt: p.stopAt }, function (chunk) {
     seq += 1;
     message.respond({ returnValue: true, chunk: chunk, seq: seq });
   }, function (err) {

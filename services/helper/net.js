@@ -115,6 +115,7 @@ function open(url, headers, timeoutMs, cb, redirects) {
 function fetchText(url, opts, onChunk, cb) {
   var maxBytes = opts.maxBytes || 40 * 1024 * 1024;
   var chunkChars = opts.chunkChars || 256 * 1024;
+  var stopAt = String(opts.stopAt || '').toLowerCase();
   var headers = {
     'User-Agent': opts.userAgent || 'Respos (webOS)',
     'Accept': '*/*',
@@ -140,6 +141,13 @@ function fetchText(url, opts, onChunk, cb) {
       finished = true;
       cb(e || null);
     };
+    var flush = function () {
+      while (buffer.length >= chunkChars) {
+        onChunk(buffer.slice(0, chunkChars));
+        buffer = buffer.slice(chunkChars);
+      }
+      if (buffer) { onChunk(buffer); buffer = ''; }
+    };
     res.stream.on('data', function (data) {
       if (finished) return;
       bytes += data.length;
@@ -149,15 +157,26 @@ function fetchText(url, opts, onChunk, cb) {
         return;
       }
       buffer += decoder.write(data);
-      while (buffer.length >= chunkChars) {
-        onChunk(buffer.slice(0, chunkChars));
-        buffer = buffer.slice(chunkChars);
+      if (stopAt) {
+        var markerIndex = buffer.toLowerCase().indexOf(stopAt);
+        if (markerIndex >= 0) {
+          buffer = buffer.slice(0, markerIndex);
+          flush();
+          finish(null);
+          res.abort();
+          return;
+        }
+      } else {
+        while (buffer.length >= chunkChars) {
+          onChunk(buffer.slice(0, chunkChars));
+          buffer = buffer.slice(chunkChars);
+        }
       }
     });
     res.stream.on('end', function () {
       if (finished) return;
       buffer += decoder.end();
-      if (buffer) onChunk(buffer);
+      flush();
       finish(null);
     });
     res.stream.on('error', function (e) {
