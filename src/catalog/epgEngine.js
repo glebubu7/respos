@@ -48,12 +48,39 @@ function idbRange(value) {
 
 async function putBatch(storeName, records) {
   if (!records.length) return true;
-  const result = await transaction(storeName, 'readwrite', (tx) => {
-    const store = tx.objectStore(storeName);
-    records.forEach((record) => store.put(record));
-    return records.length;
+  const db = await openDb();
+  if (!db) throw new Error(dbAvailabilityError());
+  return new Promise((resolve, reject) => {
+    let tx;
+    let failedRequest = null;
+    try {
+      tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      records.forEach((record) => {
+        const req = store.put(record);
+        req.onerror = () => {
+          failedRequest = req.error || null;
+        };
+      });
+    } catch (error) {
+      reject(new Error('IndexedDB ' + storeName + ' write failed: '
+        + (error.name ? error.name + ': ' : '') + (error.message || String(error))));
+      return;
+    }
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => {
+      const error = failedRequest || tx.error;
+      reject(new Error('IndexedDB ' + storeName + ' transaction failed: '
+        + (error && error.name ? error.name + ': ' : '')
+        + (error && error.message ? error.message : 'unknown transaction error')));
+    };
+    tx.onabort = () => {
+      const error = failedRequest || tx.error;
+      reject(new Error('IndexedDB ' + storeName + ' transaction aborted: '
+        + (error && error.name ? error.name + ': ' : '')
+        + (error && error.message ? error.message : 'unknown transaction error')));
+    };
   });
-  return result === records.length;
 }
 
 async function readGeneration(storeName, generation, onRecord) {
@@ -220,15 +247,11 @@ export async function refreshEpgSource(sourceOrId) {
   async function flushPending(force) {
     while (channels.length >= BATCH_SIZE || (force && channels.length)) {
       const batch = channels.splice(0, BATCH_SIZE);
-      if (!await putBatch('epgChannels', batch)) {
-        throw new Error('Could not save EPG channel data.');
-      }
+      await putBatch('epgChannels', batch);
     }
     while (programmes.length >= BATCH_SIZE || (force && programmes.length)) {
       const batch = programmes.splice(0, BATCH_SIZE);
-      if (!await putBatch('epg', batch)) {
-        throw new Error('Could not save EPG programme data.');
-      }
+      await putBatch('epg', batch);
     }
   }
 
