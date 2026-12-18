@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { XmltvParser, parseXmltvDate } = require('../services/helper/xmltv.js');
+
+test('helper XMLTV parser accepts fragmented XML and split entities', () => {
+  const channels = [];
+  const programmes = [];
+  const parser = new XmltvParser({
+    onChannel: (item) => channels.push(item),
+    onProgramme: (item) => programmes.push(item),
+  });
+  const xml = '<?xml version="1.0"?>\n<!DOCTYPE tv [<!ENTITY local "ignored">]><tv>' +
+    '<channel id="one"><display-name>Первый &amp; второй</display-name><icon src="https://example.test/logo.png"/></channel>' +
+    '<programme channel="one" start="20261218120000 +0300" stop="20261218130000 +0300">' +
+    '<title>Новости &amp; погода</title><desc>Описание</desc><category>Новости</category></programme></tv>';
+  for (let i = 0; i < xml.length; i += 7) parser.feed(xml.slice(i, i + 7));
+  const counts = parser.finish();
+  assert.deepEqual(counts, { channels: 1, programmes: 1 });
+  assert.equal(channels[0].names[0], 'Первый & второй');
+  assert.equal(channels[0].icon, 'https://example.test/logo.png');
+  assert.equal(programmes[0].title, 'Новости & погода');
+  assert.equal(programmes[0].description, 'Описание');
+  assert.equal(programmes[0].categories[0], 'Новости');
+});
+
+test('helper XMLTV parser rejects incomplete documents before activation', () => {
+  const parser = new XmltvParser({});
+  parser.feed('<tv><channel id="one"><display-name>One</display-name></channel>');
+  assert.throws(() => parser.finish(), /incomplete|Missing/i);
+});
+
+test('XMLTV timezone offsets are converted to UTC milliseconds', () => {
+  assert.equal(
+    parseXmltvDate('20261218120000 +0300'),
+    Date.UTC(2026, 11, 18, 9, 0, 0)
+  );
+  assert.equal(parseXmltvDate('20261318120000 +0300'), null);
+});
+
+test('helper parser stays within the ES5 syntax accepted by older webOS services', async () => {
+  const fs = await import('node:fs/promises');
+  const parser = await fs.readFile(new URL('../services/helper/xmltv.js', import.meta.url), 'utf8');
+  const service = await fs.readFile(new URL('../services/helper/service.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(parser, /=>|\b(?:const|let|class)\s+[A-Za-z_$]/);
+  assert.doesNotMatch(service, /=>|\b(?:const|let|class)\s+[A-Za-z_$]/);
+});

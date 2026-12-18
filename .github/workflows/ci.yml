@@ -2,7 +2,7 @@ name: Respos CI and IPK build
 
 on:
   push:
-    branches: [feature/phone-setup]
+    branches: [feature/phone-setup, recovery/build009-epg-rebuild]
   workflow_dispatch:
 
 permissions:

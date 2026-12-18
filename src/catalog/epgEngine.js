@@ -16,6 +16,7 @@ import { hasLunaBus, lunaCall } from '../net/luna.js';
 import {
   beginEpgFileGeneration, writeEpgFileBatch,
   readEpgFileChannels, readEpgFileProgrammes, removeEpgFileGeneration,
+  getEpgFileMeta, activateEpgFileGeneration, removeEpgFileSource,
 } from './epgFileStore.js';
 
 const BATCH_SIZE = 250;
@@ -150,6 +151,10 @@ async function readChannelGeneration(channelId, sourceId, generation, onRecord) 
 }
 
 async function getMeta(id) {
+  if (FILE_STORAGE_AVAILABLE) {
+    const sourceId = String(id).replace(/^active:/, '');
+    return getEpgFileMeta(sourceId);
+  }
   const db = await openDb();
   if (!db) throw new Error(dbAvailabilityError());
   return new Promise((resolve, reject) => {
@@ -170,6 +175,9 @@ async function getMeta(id) {
 }
 
 async function activateGeneration(sourceId, generation, counts, storage) {
+  if (storage === 'file') {
+    return activateEpgFileGeneration(sourceId, generation, counts);
+  }
   const db = await openDb();
   if (!db) throw new Error(dbAvailabilityError());
   return new Promise((resolve, reject) => {
@@ -554,6 +562,9 @@ export async function getEpgChannelList() {
 export async function removeEpgSourceData(sourceId) {
   if (!sourceId) return false;
   try {
+    if (FILE_STORAGE_AVAILABLE) {
+      return removeEpgFileSource(sourceId);
+    }
     const meta = await getMeta('active:' + sourceId);
     if (meta && meta.generation) await removeGeneration(sourceId, meta.generation, meta.storage);
     const result = await transaction('epgMeta', 'readwrite', (tx) => {
