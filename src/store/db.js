@@ -2,7 +2,10 @@
  * The app's one IndexedDB database, "respos".
  */
 const DB_NAME = 'respos';
-const DB_VERSION = 4;
+// Version 6 databases already exist on some installations. Never request a
+// lower version: that causes VersionError before onupgradeneeded can run.
+// Version 7 performs a non-destructive schema check/upgrade of existing stores.
+const DB_VERSION = 7;
 
 /** @type {Promise<IDBDatabase|null>|null} */
 let opening = null;
@@ -48,10 +51,14 @@ export function openDb() {
     req.onupgradeneeded = () => {
       try {
         const db = req.result;
+        // Upgrade in place. Existing stores and their records are retained.
         if (!db.objectStoreNames.contains('catalogs')) db.createObjectStore('catalogs', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('logos')) {
           const logos = db.createObjectStore('logos', { keyPath: 'key' });
           logos.createIndex('used', 'used');
+        } else {
+          const logos = req.transaction.objectStore('logos');
+          if (!logos.indexNames.contains('used')) logos.createIndex('used', 'used');
         }
         let epg;
         if (!db.objectStoreNames.contains('epg')) {
