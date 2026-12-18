@@ -58,7 +58,7 @@ service.register('fetchEpg', function (message) {
   var transferId = String(Date.now()) + '-' + String(epgTransferSequence);
   var seq = 0;
 
-  net.fetchEpg(p.url, { maxBytes: p.maxBytes, chunkChars: p.chunkChars }, function (chunk, resume) {
+  net.fetchEpg(p.url, { maxBytes: p.maxBytes, chunkChars: p.chunkChars }, function (chunk, resume, progress) {
     seq += 1;
     var key = transferId + ':' + seq;
     var timer = setTimeout(function () {
@@ -72,7 +72,7 @@ service.register('fetchEpg', function (message) {
       delete pendingEpgAcks[key];
       resume();
     };
-    message.respond({ returnValue: true, transferId: transferId, chunk: chunk, seq: seq });
+    message.respond({ returnValue: true, transferId: transferId, chunk: chunk, seq: seq, progress: progress || null });
   }, function (err) {
     if (err) {
       fail(message, err);
