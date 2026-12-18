@@ -10,7 +10,7 @@ import {
   getSettings, resetSettings, updateSettings,
 } from '../settings.js';
 import {
-  catalog, catalogBytes, catalogCount, clearCatalogs, deleteCatalog, loadActive, refresh, refreshCatalogEpgMatches, reloadActive,
+  catalog, catalogBytes, catalogCount, clearCatalogs, deleteCatalog, loadActive, notifyCatalogChange, refresh, refreshCatalogEpgMatches, reloadActive,
 } from '../catalog/catalog.js';
 import { activeSource, addSource, listSources, normaliseUrl, removeSource, resetSources, setActiveSource, updateSource } from '../catalog/sources.js';
 import {
@@ -476,6 +476,7 @@ export class SettingsScreen extends Screen {
       toast('Загружаю список логотипов…');
       try {
         const result = await refreshChannelIcons(catalog.channels, true);
+        notifyCatalogChange();
         toast('Логотипы обновлены: ' + result.channels + ' каналов');
       } catch (error) { toast('Не удалось обновить логотипы: ' + (error.message || error), 'error'); }
       this.render();

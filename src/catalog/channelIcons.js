@@ -5,7 +5,7 @@
  * records are never parsed, indexed, stored, or shown. The XML document is
  * transient; only the compact channel-id/name -> logo URL map is persisted.
  */
-import { request } from '../store/db.js';
+import { openDb, request } from '../store/db.js';
 import { fetchText } from '../net/http.js';
 
 export const CHANNEL_ICONS_URL = 'http://epg.one/epg2.xml';
@@ -14,6 +14,32 @@ const REFRESH_MS = 24 * 60 * 60 * 1000;
 let iconMap = Object.create(null);
 let loaded = false;
 let refreshJob = null;
+let cleanupJob = null;
+
+async function clearLegacyGuideData() {
+  if (cleanupJob) return cleanupJob;
+  cleanupJob = (async () => {
+    try {
+      if (window.localStorage.getItem('respos.iconsOnlyCleanup.v1') === '1') return;
+      const db = await openDb();
+      if (!db) return;
+      await new Promise((resolve) => {
+        let tx;
+        try {
+          tx = db.transaction(['epg', 'epgChannels', 'epgMeta'], 'readwrite');
+          tx.objectStore('epg').clear();
+          tx.objectStore('epgChannels').clear();
+          tx.objectStore('epgMeta').clear();
+        } catch (_) { resolve(); return; }
+        tx.oncomplete = resolve;
+        tx.onerror = resolve;
+        tx.onabort = resolve;
+      });
+      window.localStorage.setItem('respos.iconsOnlyCleanup.v1', '1');
+    } catch (_) { /* cleanup is best-effort; logos remain usable */ }
+  })();
+  return cleanupJob;
+}
 
 function decode(value) {
   return String(value || '').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
@@ -44,6 +70,7 @@ function parseAttributes(source) {
 /** Extracts only channel records; programme bodies are skipped as opaque text. */
 export function parseChannelIcons(xml) {
   const result = Object.create(null);
+  const ambiguousNames = new Set();
   const channels = String(xml || '').match(/<channel\b[\s\S]*?<\/channel\s*>/gi) || [];
   channels.forEach((block) => {
     const open = /^<channel\b([^>]*)>/i.exec(block);
@@ -64,14 +91,16 @@ export function parseChannelIcons(xml) {
     result['id:' + normalise(id)] = record;
     names.forEach((name) => {
       const key = 'name:' + normalise(name);
+      if (ambiguousNames.has(key)) return;
       if (!result[key]) result[key] = record;
-      else if (result[key].id !== id) result[key] = null;
+      else if (result[key].id !== id) { result[key] = null; ambiguousNames.add(key); }
     });
   });
   return { map: result, channels: Object.keys(result).filter((k) => k.indexOf('id:') === 0).length };
 }
 
 export async function loadChannelIcons() {
+  await clearLegacyGuideData();
   if (loaded) return iconMap;
   const rec = await request('channelIcons', 'readonly', (s) => s.get(STORE_ID));
   if (rec && rec.json) {

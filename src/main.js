@@ -17,7 +17,7 @@ import { registerNavigation, openSection, openItem } from './ui/navigate.js';
 import { closeTopModal, confirmDialog, hasModal } from './ui/overlay.js';
 import { initLogoCache } from './cache/logoCache.js';
 import { getSettings, onSettingsChange, updateSettings } from './settings.js';
-import { catalog, loadActive } from './catalog/catalog.js';
+import { catalog, loadActive, notifyCatalogChange } from './catalog/catalog.js';
 import { loadChannelIcons, refreshChannelIcons } from './catalog/channelIcons.js';
 import { lastWatched } from './userdata.js';
 
@@ -146,7 +146,7 @@ async function start() {
   });
   await playlistReady;
   // Channel artwork is independent from programme data; refresh it quietly.
-  refreshChannelIcons(catalog.channels, false).catch((error) => console.warn('Channel icons refresh failed', error));
+  refreshChannelIcons(catalog.channels, false).then(() => notifyCatalogChange()).catch((error) => console.warn('Channel icons refresh failed', error));
   openSection('live');
   startupComplete = true;
 
@@ -181,6 +181,7 @@ async function refreshAfterResume() {
       await loadActive();
       await loadChannelIcons();
       await refreshChannelIcons(catalog.channels, false);
+      notifyCatalogChange();
     } catch (error) {
       console.warn('Could not refresh Respos after resume', error);
     }

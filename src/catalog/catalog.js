@@ -85,6 +85,9 @@ export async function refreshCatalogEpgMatches() {
   return catalog.epgMatches;
 }
 
+/** Notifies visible screens after channel artwork has been applied. */
+export function notifyCatalogChange() { emit(); }
+
 function readMeta() {
   try {
     return JSON.parse(window.localStorage.getItem(META_KEY) || '{}') || {};
