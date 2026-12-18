@@ -181,7 +181,11 @@ export async function fetchEpg(url, onChunk) {
       throw new NetError('timeout', 'The EPG server took too long to answer.');
     }
     if (e.code === 'network') {
-      throw new NetError('network', 'The EPG server could not be reached.');
+      // Preserve the transport error reported by the webOS helper (for example
+      // ENOTFOUND, ECONNRESET, EHOSTUNREACH or a decompression stream error).
+      // The generic message made DNS/TLS/connection failures indistinguishable.
+      const detail = e.message ? String(e.message) : 'unknown network error';
+      throw new NetError('network', 'The EPG server could not be reached (' + detail + ').');
     }
     throw new NetError('service', e.message || 'The EPG helper service failed.');
   }
