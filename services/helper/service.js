@@ -11,6 +11,7 @@ var Service = require('webos-service');
 var pkg = require('./package.json');
 var net = require('./net');
 var lan = require('./lan');
+var epgStore = require('./epgStore');
 
 var service = new Service(pkg.name);
 
@@ -144,4 +145,113 @@ service.register('takeSetupActions', function (message) {
 service.register('completeSetupAction', function (message) {
   lan.completeAction(message.payload || {});
   message.respond({ returnValue: true });
+});
+
+
+/*
+ * EPG file-store API. The app parses the streamed XMLTV input, then sends
+ * compact record batches here. Large EPG data never enters IndexedDB.
+ */
+service.register('epgBegin', function (message) {
+  var p = message.payload || {};
+  epgStore.begin(p.sourceId, p.generation, function (err) {
+    if (err) { fail(message, err); return; }
+    message.respond({ returnValue: true });
+  });
+});
+
+service.register('epgWriteChannels', function (message) {
+  var p = message.payload || {};
+  if (!Array.isArray(p.records) || p.records.length > 500) {
+    message.respond({ returnValue: false, errorCode: 'params', errorText: 'Invalid EPG channel batch.' });
+    return;
+  }
+  epgStore.writeChannels(p.sourceId, p.generation, p.records, function (err) {
+    if (err) { fail(message, err); return; }
+    message.respond({ returnValue: true, count: p.records.length });
+  });
+});
+
+service.register('epgWriteProgrammes', function (message) {
+  var p = message.payload || {};
+  if (!Array.isArray(p.records) || p.records.length > 500) {
+    message.respond({ returnValue: false, errorCode: 'params', errorText: 'Invalid EPG programme batch.' });
+    return;
+  }
+  epgStore.writeProgrammes(p.sourceId, p.generation, p.records, function (err) {
+    if (err) { fail(message, err); return; }
+    message.respond({ returnValue: true, count: p.records.length });
+  });
+});
+
+service.register('epgCommit', function (message) {
+  var p = message.payload || {};
+  epgStore.commit(p.sourceId, p.generation, p.counts || {}, function (err, status) {
+    if (err) { fail(message, err); return; }
+    message.respond({ returnValue: true, status: status });
+  });
+});
+
+service.register('epgAbort', function (message) {
+  var p = message.payload || {};
+  epgStore.abort(p.sourceId, p.generation, function (err) {
+    if (err) { fail(message, err); return; }
+    message.respond({ returnValue: true });
+  });
+});
+
+service.register('epgGetStatus', function (message) {
+  var p = message.payload || {};
+  epgStore.getStatus(p.sourceId, function (err, status) {
+    if (err) { fail(message, err); return; }
+    message.respond({ returnValue: true, status: status });
+  });
+});
+
+service.register('epgGetChannels', function (message) {
+  var p = message.payload || {};
+  epgStore.getChannels(p.sourceId, function (err, records) {
+    if (err) { fail(message, err); return; }
+    var size = 100;
+    var offset = 0;
+    if (!records.length) {
+      message.respond({ returnValue: true, records: [], done: true });
+      return;
+    }
+    function sendNext() {
+      var batch = records.slice(offset, offset + size);
+      offset += batch.length;
+      message.respond({ returnValue: true, records: batch, done: offset >= records.length });
+      if (offset < records.length) setImmediate(sendNext);
+    }
+    sendNext();
+  });
+});
+
+service.register('epgGetProgrammes', function (message) {
+  var p = message.payload || {};
+  epgStore.getProgrammes(p.sourceId, p.channelId, function (err, records) {
+    if (err) { fail(message, err); return; }
+    var size = 100;
+    var offset = 0;
+    if (!records.length) {
+      message.respond({ returnValue: true, records: [], done: true });
+      return;
+    }
+    function sendNext() {
+      var batch = records.slice(offset, offset + size);
+      offset += batch.length;
+      message.respond({ returnValue: true, records: batch, done: offset >= records.length });
+      if (offset < records.length) setImmediate(sendNext);
+    }
+    sendNext();
+  });
+});
+
+service.register('epgRemoveSource', function (message) {
+  var p = message.payload || {};
+  epgStore.removeSource(p.sourceId, function (err) {
+    if (err) { fail(message, err); return; }
+    message.respond({ returnValue: true });
+  });
 });
