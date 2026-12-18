@@ -96,7 +96,7 @@ async function fetchViaService(url) {
         size += msg.chunk.length;
       }
       return !!msg.done;
-    }, 60000);
+    }, 180000);
   } catch (e) {
     if (e.code === 'http') throw new NetError('http', describeStatus(e.status || 0), e.status);
     if (e.code === 'too-big') throw new NetError('too-big', 'This playlist is too large for the TV.');
