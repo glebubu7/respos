@@ -16,11 +16,11 @@ import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
 const BATCH_SIZE = 250;
 const MAX_CHANNELS = 100000;
 const MAX_PROGRAMME_RECORDS = 1000000;
-const MAX_STORED_PROGRAMMES = 10000;
+// Keep the guide deliberately small for low-quota webOS 1/2 devices.
+// The parser still chooses programmes nearest to the current time.
+const MAX_STORED_PROGRAMMES = 3000;
 const MAX_TITLE_LENGTH = 240;
-const MAX_DESCRIPTION_LENGTH = 400;
-const MAX_CATEGORY_LENGTH = 80;
-const MAX_ICON_LENGTH = 300;
+const MAX_DESCRIPTION_LENGTH = 160;
 let generationSequence = 0;
 const sourceErrors = Object.create(null);
 const pendingGenerations = new Set();
@@ -401,13 +401,11 @@ export async function refreshEpgSource(sourceOrId) {
         sourceId: source.id,
         generation,
       };
+      // IndexedDB records are kept lean: repeated programme icons,
+      // categories and catch-up identifiers multiply storage and index costs
+      // on older TVs. The title, time range and channel are the essential EPG.
       const description = String(item.description || '').slice(0, MAX_DESCRIPTION_LENGTH);
-      const category = String(item.category || '').slice(0, MAX_CATEGORY_LENGTH);
-      const icon = String(item.icon || '').slice(0, MAX_ICON_LENGTH);
       if (description) record.description = description;
-      if (category) record.categories = [category];
-      if (icon) record.icon = icon;
-      if (item.catchupId) record.catchupId = String(item.catchupId).slice(0, 300);
       programmes.push(record);
     },
     evict(id, position) {
