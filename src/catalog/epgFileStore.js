@@ -28,11 +28,20 @@ export async function writeEpgFileBatch(store, sourceId, generation, records) {
 
 export async function readEpgFileChannels(sourceId, generation) {
   requireFileService();
-  const result = await lunaCall('epgReadChannels', {
-    sourceId, generation, offset: 0, limit: 20000
-  }, 60000);
-  if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not read EPG channel files.');
-  return Array.isArray(result.records) ? result.records : [];
+  const output = [];
+  let offset = 0;
+  const pageSize = 500;
+  while (true) {
+    const result = await lunaCall('epgReadChannels', {
+      sourceId, generation, offset, limit: pageSize
+    }, 60000);
+    if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not read EPG channel files.');
+    const rows = Array.isArray(result.records) ? result.records : [];
+    output.push(...rows);
+    offset += rows.length;
+    if (!rows.length || offset >= (Number(result.total) || 0)) break;
+  }
+  return output;
 }
 
 export async function readEpgFileProgrammes(sourceId, generation, channelId) {
