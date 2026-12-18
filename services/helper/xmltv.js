@@ -176,6 +176,19 @@ XmltvParser.prototype.process = function (final) {
       this.buffer = this.buffer.slice(end + 1);
       continue;
     }
+    if (this.buffer.indexOf('<!') === 0 && !final) {
+      var declarations = ['<!--', '<![CDATA[', '<!DOCTYPE'];
+      var waitingForDeclaration = false;
+      var declarationIndex;
+      for (declarationIndex = 0; declarationIndex < declarations.length; declarationIndex += 1) {
+        if (this.buffer.length < declarations[declarationIndex].length
+            && declarations[declarationIndex].slice(0, this.buffer.length).toLowerCase() === this.buffer.toLowerCase()) {
+          waitingForDeclaration = true;
+          break;
+        }
+      }
+      if (waitingForDeclaration) return;
+    }
     if (this.buffer.indexOf('<!') === 0 && this.buffer.indexOf('--') !== 0) {
       throw new Error('Unsupported XML declaration');
     }
