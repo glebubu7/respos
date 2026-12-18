@@ -52,7 +52,7 @@ jobs:
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-${{ github.ref_name }}
+          name: respos-1.2.0-epg-storage-repair
           path: |
             out/respos_1.2.0_all.ipk
             out/respos.manifest.json
