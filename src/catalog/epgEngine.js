@@ -153,9 +153,7 @@ async function readChannelGeneration(channelId, sourceId, generation, onRecord) 
 async function getMeta(id) {
   if (FILE_STORAGE_AVAILABLE) {
     const sourceId = String(id).replace(/^active:/, '');
-    const result = await lunaCall('epgGetMeta', { sourceId }, 30000);
-    if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not read EPG metadata.');
-    return result.meta || null;
+    return getEpgFileMeta(sourceId);
   }
   const db = await openDb();
   if (!db) throw new Error(dbAvailabilityError());
@@ -178,11 +176,7 @@ async function getMeta(id) {
 
 async function activateGeneration(sourceId, generation, counts, storage) {
   if (storage === 'file') {
-    const result = await lunaCall('epgActivate', {
-      sourceId, generation, channels: counts.channels, programmes: counts.programmes
-    }, 60000);
-    if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not activate EPG data.');
-    return true;
+    return activateEpgFileGeneration(sourceId, generation, counts);
   }
   const db = await openDb();
   if (!db) throw new Error(dbAvailabilityError());
@@ -569,9 +563,7 @@ export async function removeEpgSourceData(sourceId) {
   if (!sourceId) return false;
   try {
     if (FILE_STORAGE_AVAILABLE) {
-      const result = await lunaCall('epgRemoveSource', { sourceId }, 60000);
-      if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not remove EPG source files.');
-      return true;
+      return removeEpgFileSource(sourceId);
     }
     const meta = await getMeta('active:' + sourceId);
     if (meta && meta.generation) await removeGeneration(sourceId, meta.generation, meta.storage);
