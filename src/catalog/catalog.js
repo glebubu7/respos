@@ -49,6 +49,8 @@ export const catalog = {
   facets: {
     categories: [], countries: [], languages: [], qualities: [],
   },
+  /** Legacy guide mapping kept empty for Phone Setup compatibility. */
+  epgMatches: {},
   /** 'empty' (nothing cached yet) | 'ready' */
   state: 'empty',
   /** A refresh of the active source is running. */
@@ -299,4 +301,10 @@ export async function deleteCatalog(sourceId) {
 export async function clearCatalogs() {
   await request('catalogs', 'readwrite', (s) => s.clear());
   writeMeta({});
+}/** Programme-guide matching is intentionally disabled in icons-only mode. */
+export async function refreshCatalogEpgMatches() {
+  catalog.epgMatches = {};
+  return catalog.epgMatches;
 }
+
+

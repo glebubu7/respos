@@ -27,11 +27,11 @@ import {
   PROJECT, UPSTREAM, aboutContent,
 } from './about.js';
 import { showLink } from '../ui/linkDialog.js';
-import { getEpgStatus, removeEpgSourceData } from '../catalog/epgEngine.js';
+import { getEpgChannelList, getEpgStatus, refreshEpgSource, removeEpgSourceData, onEpgProgress } from '../catalog/epgEngine.js';
 import { addEpgSource, listEpgSources, setEpgSourceEnabled, removeEpgSource, resetEpgSources } from '../catalog/epgSources.js';
 import { lunaCall } from '../net/luna.js';
 import qrcode from 'qrcode-generator';
-import { resetEpgMappings } from '../catalog/epgMatch.js';
+import { getEpgMappings, setEpgMapping, removeEpgMapping, resetEpgMappings } from '../catalog/epgMatch.js';
 
 export class SettingsScreen extends Screen {
   constructor() {
