@@ -37,7 +37,7 @@ function checkResponse(response) {
 
 async function serviceCall(method, params, timeout) {
   if (!hasLunaBus()) return null;
-  return checkResponse(await lunaCall(method, params, timeout || 60000));
+  return checkResponse(await lunaCall(method, params, timeout || 180000));
 }
 
 async function serviceRead(method, params) {
@@ -46,7 +46,7 @@ async function serviceRead(method, params) {
   await lunaSubscribe(method, params, (message) => {
     if (Array.isArray(message.records)) records.push(...message.records);
     return !!message.done;
-  }, 60000);
+  }, 180000);
   return records;
 }
 
