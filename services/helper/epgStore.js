@@ -8,6 +8,7 @@ var fs = require('fs');
 var path = require('path');
 
 var ROOT = '/media/internal/respos-epg';
+var sourceLocks = Object.create(null);
 
 function storeError(message, code) {
   var err = new Error(message);
@@ -76,7 +77,7 @@ function removeTree(dir, cb) {
 }
 
 function writeJsonAtomic(file, value, cb) {
-  var temp = file + '.tmp';
+  var temp = file + '.' + String(Date.now()) + '.tmp';
   fs.writeFile(temp, JSON.stringify(value), 'utf8', function (err) {
     if (err) { cb(err); return; }
     fs.rename(temp, file, cb);
@@ -106,23 +107,38 @@ function parseLines(text) {
 
 function begin(sourceId, generation, cb) {
   if (!sourceId || !generation) { cb(storeError('EPG source and generation are required.', 'params')); return; }
+  var lockKey = key(sourceId);
+  if (sourceLocks[lockKey]) {
+    cb(storeError('An EPG update for this source is already running.', 'busy'));
+    return;
+  }
+  // A source lock prevents a second refresh from deleting or overwriting the
+  // first refresh's staging files. This can happen with manual + auto refresh.
+  sourceLocks[lockKey] = generation;
   var parent = sourceDir(sourceId);
+  function fail(err) {
+    if (sourceLocks[lockKey] === generation) delete sourceLocks[lockKey];
+    cb(err);
+  }
   mkdirp(parent, function (parentErr) {
-    if (parentErr) { cb(parentErr); return; }
+    if (parentErr) { fail(parentErr); return; }
     fs.readdir(parent, function (readErr, names) {
-      if (readErr) { cb(readErr); return; }
+      if (readErr) { fail(readErr); return; }
+      // It is now safe to clean abandoned staging directories because this
+      // source is exclusively locked for the complete import transaction.
       var stale = names.filter(function (name) {
         return name.indexOf('staging-') === 0 && name !== ('staging-' + key(generation));
       });
       var index = 0;
       function cleanNext(error) {
-        if (error) { cb(error); return; }
+        if (error) { fail(error); return; }
         if (index >= stale.length) {
           var dir = stageDir(sourceId, generation);
           mkdirp(path.join(dir, 'programmes'), function (mkdirErr) {
-            if (mkdirErr) { cb(mkdirErr); return; }
+            if (mkdirErr) { fail(mkdirErr); return; }
             fs.writeFile(path.join(dir, 'channels.jsonl'), '', 'utf8', function (writeErr) {
-              cb(writeErr || null);
+              if (writeErr) { fail(writeErr); return; }
+              cb(null);
             });
           });
           return;
@@ -183,11 +199,15 @@ function commit(sourceId, generation, counts, cb) {
         if (renameErr) { cb(renameErr); return; }
         writeJsonAtomic(path.join(source, 'active.json'), manifest, function (activeErr) {
           if (activeErr) {
-            removeTree(finalDir, function () { cb(activeErr); });
+            removeTree(finalDir, function () {
+              if (sourceLocks[key(sourceId)] === generation) delete sourceLocks[key(sourceId)];
+              cb(activeErr);
+            });
             return;
           }
           // The active pointer is now safely switched. Reclaim only the
           // previous generation, never before the new one is committed.
+          if (sourceLocks[key(sourceId)] === generation) delete sourceLocks[key(sourceId)];
           if (previous && previous.generation && previous.generation !== generation) {
             removeTree(generationDir(sourceId, previous.generation), function () {
               cb(null, manifest);
@@ -202,7 +222,10 @@ function commit(sourceId, generation, counts, cb) {
 }
 
 function abort(sourceId, generation, cb) {
-  removeTree(stageDir(sourceId, generation), cb);
+  removeTree(stageDir(sourceId, generation), function (err) {
+    if (sourceLocks[key(sourceId)] === generation) delete sourceLocks[key(sourceId)];
+    cb(err);
+  });
 }
 
 function getStatus(sourceId, cb) {
