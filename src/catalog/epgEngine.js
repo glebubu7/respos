@@ -6,7 +6,7 @@
  * batch has been committed, so a failed refresh leaves the last good guide
  * available.
  */
-import { openDb, transaction } from '../store/db.js';
+import { openDb, transaction, dbAvailabilityError } from '../store/db.js';
 import { fetchEpg } from '../net/http.js';
 import { XMLTVStreamParser } from './xmltvStreamParser.ts';
 import { listEpgSources } from './epgSources.js';
@@ -58,7 +58,7 @@ async function putBatch(storeName, records) {
 
 async function readGeneration(storeName, generation, onRecord) {
   const db = await openDb();
-  if (!db) throw new Error('IndexedDB is not available.');
+  if (!db) throw new Error(dbAvailabilityError());
   return new Promise((resolve, reject) => {
     let tx;
     let count = 0;
@@ -87,7 +87,7 @@ async function readGeneration(storeName, generation, onRecord) {
 /** Reads only one XMLTV channel's programmes in one active generation. */
 async function readChannelGeneration(channelId, sourceId, generation, onRecord) {
   const db = await openDb();
-  if (!db) throw new Error('IndexedDB is not available.');
+  if (!db) throw new Error(dbAvailabilityError());
   return new Promise((resolve, reject) => {
     let tx;
     let count = 0;
@@ -117,7 +117,7 @@ async function readChannelGeneration(channelId, sourceId, generation, onRecord) 
 
 async function getMeta(id) {
   const db = await openDb();
-  if (!db) throw new Error('IndexedDB is not available.');
+  if (!db) throw new Error(dbAvailabilityError());
   return new Promise((resolve, reject) => {
     let tx;
     let value = null;
@@ -137,7 +137,7 @@ async function getMeta(id) {
 
 async function activateGeneration(sourceId, generation, counts) {
   const db = await openDb();
-  if (!db) throw new Error('IndexedDB is not available.');
+  if (!db) throw new Error(dbAvailabilityError());
   return new Promise((resolve, reject) => {
     let tx;
     try {
