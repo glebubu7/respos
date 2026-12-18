@@ -152,9 +152,11 @@ export async function refreshEpgSource(sourceOrId, onProgress) {
   async function flushPending(force) {
     while (channels.length >= BATCH_SIZE || (force && channels.length)) {
       await writeChannels(source.id, generation, channels.splice(0, BATCH_SIZE));
+      emitEpgProgress({ sourceId: source.id, name: source.name, stage: 'storage', loadedBytes: 0, totalBytes: 0, channels: channelSequence, programmes: programmeSequence });
     }
     while (programmes.length >= BATCH_SIZE || (force && programmes.length)) {
       await writeProgrammes(source.id, generation, programmes.splice(0, BATCH_SIZE));
+      emitEpgProgress({ sourceId: source.id, name: source.name, stage: 'storage', loadedBytes: 0, totalBytes: 0, channels: channelSequence, programmes: programmeSequence });
     }
   }
 
@@ -193,6 +195,7 @@ export async function refreshEpgSource(sourceOrId, onProgress) {
   });
 
   try {
+    emitEpgProgress({ sourceId: source.id, name: source.name, stage: 'connect', loadedBytes: 0, totalBytes: 0 });
     await beginGeneration(source.id, generation);
     begun = true;
     await fetchEpg(source.url, async (chunk) => {
