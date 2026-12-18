@@ -1,102 +1,118 @@
 /**
  * The app's one IndexedDB database, "respos".
- *
- * Everything Respos keeps on the TV's flash besides its small settings
- * lives here, in two stores, so it is easy to measure and to clear:
- *
- * - `catalogs`: the last channel list that loaded successfully, one record
- *   per source ({ id, json, bytes, count, fetchedAt, … }). A failed refresh
- *   never overwrites it (ProsperoTV's "last good catalog").
- * - `logos`: channel logos, shrunk and size-capped (see cache/logoCache.js).
- *
- * Settings, sources, favourites and recent channels are a few KB in
- * localStorage (see settings.js and userdata.js).
  */
-
 const DB_NAME = 'respos';
 const DB_VERSION = 4;
 
 /** @type {Promise<IDBDatabase|null>|null} */
 let opening = null;
+let lastOpenError = '';
+
+/** Returns a useful diagnostic for the last failed open attempt. */
+export function dbAvailabilityError() {
+  return lastOpenError || 'IndexedDB is not available in this webOS runtime.';
+}
+
+/** Resolve the native factory across Chromium/webOS variants. */
+function indexedDbFactory() {
+  if (typeof window === 'undefined') return null;
+  return window.indexedDB || window.webkitIndexedDB
+    || window.mozIndexedDB || window.msIndexedDB || null;
+}
 
 /**
- * Opens (once) and returns the database, or null when IndexedDB is
- * unavailable (the app then keeps everything in memory for the session).
+ * Opens (once) and returns the database. A failed attempt is not cached:
+ * later calls may retry after the WebView/storage becomes ready.
  * @returns {Promise<IDBDatabase|null>}
  */
 export function openDb() {
   if (opening) return opening;
+  const factory = indexedDbFactory();
+  if (!factory || typeof factory.open !== 'function') {
+    lastOpenError = 'IndexedDB API is missing in this webOS WebView.';
+    console.warn(lastOpenError);
+    return Promise.resolve(null);
+  }
+
   opening = new Promise((resolve) => {
-    if (typeof indexedDB === 'undefined') {
-      resolve(null);
-      return;
-    }
     let req;
     try {
-      req = indexedDB.open(DB_NAME, DB_VERSION);
-    } catch (e) {
+      req = factory.open(DB_NAME, DB_VERSION);
+    } catch (error) {
+      lastOpenError = 'Could not open IndexedDB: ' + (error.message || String(error));
+      console.warn(lastOpenError, error);
       resolve(null);
       return;
     }
+
     req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains('catalogs')) db.createObjectStore('catalogs', { keyPath: 'id' });
-      if (!db.objectStoreNames.contains('logos')) {
-        const logos = db.createObjectStore('logos', { keyPath: 'key' });
-        logos.createIndex('used', 'used');
-      }
-      let epg;
-      if (!db.objectStoreNames.contains('epg')) {
-        epg = db.createObjectStore('epg', { keyPath: 'id' });
-      } else {
-        epg = req.transaction.objectStore('epg');
-      }
+      try {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('catalogs')) db.createObjectStore('catalogs', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('logos')) {
+          const logos = db.createObjectStore('logos', { keyPath: 'key' });
+          logos.createIndex('used', 'used');
+        }
+        let epg;
+        if (!db.objectStoreNames.contains('epg')) {
+          epg = db.createObjectStore('epg', { keyPath: 'id' });
+        } else {
+          epg = req.transaction.objectStore('epg');
+        }
+        if (!epg.indexNames.contains('sourceId')) epg.createIndex('sourceId', 'sourceId');
+        if (!epg.indexNames.contains('channelId')) epg.createIndex('channelId', 'channelId');
+        if (!epg.indexNames.contains('start')) epg.createIndex('start', 'start');
+        if (!epg.indexNames.contains('generation')) epg.createIndex('generation', 'generation');
 
-      if (!epg.indexNames.contains('sourceId')) {
-        epg.createIndex('sourceId', 'sourceId');
-      }
-      if (!epg.indexNames.contains('channelId')) {
-        epg.createIndex('channelId', 'channelId');
-      }
-      if (!epg.indexNames.contains('start')) {
-        epg.createIndex('start', 'start');
-      }
-      if (!epg.indexNames.contains('generation')) {
-        epg.createIndex('generation', 'generation');
-      }
-
-      let epgChannels;
-      if (!db.objectStoreNames.contains('epgChannels')) {
-        epgChannels = db.createObjectStore('epgChannels', { keyPath: 'id' });
-      } else {
-        epgChannels = req.transaction.objectStore('epgChannels');
-      }
-      if (!epgChannels.indexNames.contains('sourceId')) {
-        epgChannels.createIndex('sourceId', 'sourceId');
-      }
-      if (!epgChannels.indexNames.contains('generation')) {
-        epgChannels.createIndex('generation', 'generation');
-      }
-      if (!epgChannels.indexNames.contains('channelId')) {
-        epgChannels.createIndex('channelId', 'channelId');
-      }
-
-      if (!db.objectStoreNames.contains('epgMeta')) {
-        db.createObjectStore('epgMeta', { keyPath: 'id' });
+        let epgChannels;
+        if (!db.objectStoreNames.contains('epgChannels')) {
+          epgChannels = db.createObjectStore('epgChannels', { keyPath: 'id' });
+        } else {
+          epgChannels = req.transaction.objectStore('epgChannels');
+        }
+        if (!epgChannels.indexNames.contains('sourceId')) epgChannels.createIndex('sourceId', 'sourceId');
+        if (!epgChannels.indexNames.contains('generation')) epgChannels.createIndex('generation', 'generation');
+        if (!epgChannels.indexNames.contains('channelId')) epgChannels.createIndex('channelId', 'channelId');
+        if (!db.objectStoreNames.contains('epgMeta')) db.createObjectStore('epgMeta', { keyPath: 'id' });
+      } catch (error) {
+        lastOpenError = 'IndexedDB schema upgrade failed: ' + (error.message || String(error));
+        console.error(lastOpenError, error);
+        try { req.transaction.abort(); } catch (_) {}
       }
     };
-    req.onsuccess = () => resolve(req.result);
+
+    req.onsuccess = () => {
+      lastOpenError = '';
+      const db = req.result;
+      db.onversionchange = () => {
+        try { db.close(); } catch (_) {}
+        opening = null;
+      };
+      resolve(db);
+    };
     req.onerror = () => {
-      console.warn('IndexedDB unavailable; nothing will be stored', req.error);
+      const error = req.error;
+      lastOpenError = 'IndexedDB open failed'
+        + (error && error.name ? ' (' + error.name + ')' : '')
+        + (error && error.message ? ': ' + error.message : '');
+      console.warn(lastOpenError, error);
       resolve(null);
     };
+    req.onblocked = () => {
+      lastOpenError = 'IndexedDB upgrade is blocked by another open Respos window.';
+      console.warn(lastOpenError);
+    };
   });
-  return opening;
+
+  const current = opening;
+  current.then((db) => {
+    if (!db && opening === current) opening = null;
+  });
+  return current;
 }
 
 /**
- * Runs one request in its own transaction and resolves with its result
- * (null on any error, so callers never have to handle storage failures).
+ * Runs one request in its own transaction and resolves with its result.
  * @param {string} store
  * @param {'readonly'|'readwrite'} mode
  * @param {(s: IDBObjectStore) => IDBRequest} fn
@@ -109,25 +125,21 @@ export async function request(store, mode, fn) {
     let tx;
     try {
       tx = db.transaction(store, mode);
-    } catch (e) {
+      let result = null;
+      const req = fn(tx.objectStore(store));
+      req.onsuccess = () => { result = req.result; };
+      tx.oncomplete = () => resolve(result === undefined ? null : result);
+      tx.onerror = () => resolve(null);
+      tx.onabort = () => resolve(null);
+    } catch (error) {
+      console.warn('IndexedDB request failed:', store, error);
       resolve(null);
-      return;
     }
-    let result = null;
-    const req = fn(tx.objectStore(store));
-    req.onsuccess = () => {
-      result = req.result;
-    };
-    tx.oncomplete = () => resolve(result === undefined ? null : result);
-    tx.onerror = () => resolve(null);
-    tx.onabort = () => resolve(null);
   });
 }
 
 /**
  * Runs a transaction across one or more stores.
- * The callback must enqueue all IndexedDB requests synchronously.
- * Resolves with its return value after commit, or null on failure.
  * @param {string|string[]} stores
  * @param {'readonly'|'readwrite'} mode
  * @param {(tx: IDBTransaction) => *} fn
@@ -142,10 +154,11 @@ export async function transaction(stores, mode, fn) {
     try {
       tx = db.transaction(stores, mode);
       result = fn(tx);
-    } catch (e) {
+    } catch (error) {
       if (tx) {
         try { tx.abort(); } catch (_) {}
       }
+      console.warn('IndexedDB transaction failed:', stores, error);
       resolve(null);
       return;
     }
@@ -156,12 +169,11 @@ export async function transaction(stores, mode, fn) {
 }
 
 /**
- * Walks a store with a cursor, calling `fn(value, cursor)` for each record.
+ * Walks a store with a cursor.
  * @param {string} store
  * @param {'readonly'|'readwrite'} mode
  * @param {(value: *, cursor: IDBCursorWithValue) => (boolean|void)} fn
- *   return false to stop early
- * @param {string} [index] index name to walk instead of the primary key
+ * @param {string} [index]
  */
 export async function walk(store, mode, fn, index) {
   const db = await openDb();
@@ -170,18 +182,19 @@ export async function walk(store, mode, fn, index) {
     let tx;
     try {
       tx = db.transaction(store, mode);
-    } catch (e) {
+      const s = tx.objectStore(store);
+      const req = (index ? s.index(index) : s).openCursor();
+      req.onsuccess = () => {
+        const cur = req.result;
+        if (!cur) return;
+        if (fn(cur.value, cur) === false) return;
+        cur.continue();
+      };
+    } catch (error) {
+      console.warn('IndexedDB cursor failed:', store, error);
       resolve();
       return;
     }
-    const s = tx.objectStore(store);
-    const req = (index ? s.index(index) : s).openCursor();
-    req.onsuccess = () => {
-      const cur = req.result;
-      if (!cur) return;
-      if (fn(cur.value, cur) === false) return;
-      cur.continue();
-    };
     tx.oncomplete = () => resolve();
     tx.onerror = () => resolve();
     tx.onabort = () => resolve();
