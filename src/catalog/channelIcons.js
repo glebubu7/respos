@@ -16,7 +16,7 @@ let loaded = false;
 let refreshJob = null;
 
 function decode(value) {
-  return String(value || '').replace(/&(#x[0-9a-f]+|#\\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
+  return String(value || '').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
     const k = e.toLowerCase();
     if (k === 'amp') return '&';
     if (k === 'lt') return '<';
@@ -30,12 +30,12 @@ function decode(value) {
 
 function normalise(value) {
   return String(value || '').toLowerCase().normalize('NFD')
-    .replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9а-яё]/g, '');
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9а-яё]/g, '');
 }
 
 function parseAttributes(source) {
   const out = {};
-  const re = /([^\\s=/>]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)')/g;
+  const re = /([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
   let m;
   while ((m = re.exec(source))) out[m[1].toLowerCase()] = decode(m[2] !== undefined ? m[2] : m[3]);
   return out;
@@ -44,17 +44,17 @@ function parseAttributes(source) {
 /** Extracts only channel records; programme bodies are skipped as opaque text. */
 export function parseChannelIcons(xml) {
   const result = Object.create(null);
-  const channels = String(xml || '').match(/<channel\\b[\\s\\S]*?<\\/channel\\s*>/gi) || [];
+  const channels = String(xml || '').match(/<channel\b[\s\S]*?<\/channel\s*>/gi) || [];
   channels.forEach((block) => {
-    const open = /^<channel\\b([^>]*)>/i.exec(block);
+    const open = /^<channel\b([^>]*)>/i.exec(block);
     if (!open) return;
     const attrs = parseAttributes(open[1]);
     const id = attrs.id || '';
-    const icon = /<icon\\b([^>]*)\\/?\\s*>/i.exec(block);
+    const icon = /<icon\b([^>]*)\/?\s*>/i.exec(block);
     const src = icon && parseAttributes(icon[1]).src;
-    if (!id || !src || !/^https?:\\/\\//i.test(src)) return;
+    if (!id || !src || !/^https?:\/\//i.test(src)) return;
     const names = [];
-    const nameRe = /<display-name\\b[^>]*>([\\s\\S]*?)<\\/display-name\\s*>/gi;
+    const nameRe = /<display-name\b[^>]*>([\s\S]*?)<\/display-name\s*>/gi;
     let n;
     while ((n = nameRe.exec(block))) {
       const name = decode(n[1].replace(/<[^>]*>/g, '').trim());

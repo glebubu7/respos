@@ -222,7 +222,6 @@ export class ChannelGrid {
       if (i < from || i >= to) {
         t.remove();
         this.tiles.delete(i);
-        this.epgLabels.delete(i);
       }
     }
     for (let i = from; i < to; i += 1) {
