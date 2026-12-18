@@ -1449,3 +1449,44 @@ body.no-sidebar .content {
   min-height: 1.5rem;
   color: var(--signal, #42d6a4);
 }
+
+
+/* Indeterminate EPG import progress; works on the older webOS Chromium. */
+.epg-progress-row {
+  padding: .65rem 1rem;
+  margin: .25rem 0 .65rem;
+  border: 1px solid var(--line, #2b3b49);
+  border-radius: .5rem;
+  background: var(--panel, #1b2732);
+}
+.epg-progress-caption {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+  margin-bottom: .55rem;
+}
+.epg-progress-title {
+  color: var(--text, #edf3f7);
+  font-size: .9rem;
+}
+.epg-progress-stage {
+  color: var(--muted, #aab9c5);
+  font-size: .72rem;
+}
+.epg-progress-track {
+  height: .35rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgba(255,255,255,.12);
+}
+.epg-progress-fill {
+  width: 36%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--signal, #42d6a4);
+  animation: epg-progress-slide 1.35s ease-in-out infinite;
+}
+@keyframes epg-progress-slide {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(310%); }
+}
