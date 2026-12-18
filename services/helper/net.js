@@ -346,6 +346,7 @@ function fetchEpg(url, opts, onChunk, cb) {
       finish(netError('timeout', 'The EPG download exceeded the 15 minute limit.'));
     }, 900000);
     var totalBytes = Number(res.headers['content-length']) || 0;
+    if (/gzip|deflate/i.test(String(res.headers['content-encoding'] || ''))) totalBytes = 0;
     var networkBytes = 0;
     var buffer = '';
     var decoder = new StringDecoder('utf8');
