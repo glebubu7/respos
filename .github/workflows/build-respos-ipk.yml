@@ -1,11 +1,10 @@
-name: Build Respos build012 IPK
+name: Build Respos build013 IPK
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - feature/phone-setup
-      - recovery/build009-epg-rebuild
+      - release
     paths:
       - 'appinfo.json'
       - 'package.json'
@@ -21,7 +20,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out feature/phone-setup
+      - name: Check out release
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
@@ -53,7 +52,7 @@ jobs:
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build012
+          name: respos-1.2.0-build013
           path: |
             out/respos_1.2.0_all.ipk
             out/respos.manifest.json
