@@ -11,6 +11,7 @@ var Service = require('webos-service');
 var pkg = require('./package.json');
 var net = require('./net');
 var lan = require('./lan');
+var XmltvParser = require('./xmltv').XmltvParser;
 
 var service = new Service(pkg.name);
 
@@ -248,50 +249,144 @@ service.register('epgRemoveGeneration', function (message) {
   });
 });
 
-var epgTransferSequence = 0;
-var pendingEpgAcks = Object.create(null);
-
-service.register('fetchEpg', function (message) {
+/**
+ * Server-side EPG import. The XML never crosses the Luna bus: the helper
+ * downloads, decompresses, parses and writes the staging generation itself.
+ * Only the final counters/status cross Luna.
+ */
+var epgImportSequence = 0;
+service.register('epgImport', function (message) {
   var p = message.payload || {};
-  if (!p.url) {
-    message.respond({ returnValue: false, errorCode: 'params', errorText: 'An EPG address is required.' });
+  if (!p.url || !p.sourceId || !p.generation) {
+    message.respond({ returnValue: false, errorCode: 'params', errorText: 'EPG source, generation and URL are required.' });
     return;
   }
-  epgTransferSequence += 1;
-  var transferId = String(Date.now()) + '-' + String(epgTransferSequence);
-  var seq = 0;
+  epgImportSequence += 1;
+  var generationDir;
+  try { generationDir = epgGenerationDir(p.sourceId, p.generation); }
+  catch (e) { respondEpgError(message, e); return; }
+  var sourceDir = epgSourceDir(p.sourceId);
+  var keepDir = p.keepGeneration ? epgGenerationDir(p.sourceId, p.keepGeneration) : '';
+  ensureDirectory(sourceDir, function (dirErr) {
+    if (dirErr) { respondEpgError(message, dirErr); return; }
+    ensureDirectory(path.join(generationDir, 'programmes'), function (genErr) {
+      if (genErr) { respondEpgError(message, genErr); return; }
+      fs.writeFile(path.join(generationDir, 'channels.jsonl'), '', 'utf8', function (initErr) {
+        if (initErr) { respondEpgError(message, initErr); return; }
+        var channelCount = 0;
+        var programmeCount = 0;
+        var bytesReceived = 0;
+        var channelBatch = [];
+        var programmeBatch = [];
+        var channelSeen = Object.create(null);
+        var failed = false;
+        var parser = new XmltvParser({
+          onChannel: function (item) {
+            if (!item.id || channelSeen[item.id]) return;
+            channelSeen[item.id] = true;
+            channelCount += 1;
+            if (channelCount > 20000) throw new Error('The EPG contains too many channels (limit: 20000).');
+            channelBatch.push({
+              id: p.sourceId + '|' + p.generation + '|' + item.id,
+              sourceId: p.sourceId, generation: p.generation, channelId: item.id,
+              names: item.names && item.names.length ? item.names : [item.id],
+              icon: item.icon || ''
+            });
+          },
+          onProgramme: function (item) {
+            var start = item.start;
+            var stop = item.stop;
+            var now = Date.now();
+            if (!start || !stop || stop < now - 86400000 || start > now + 7 * 86400000) return;
+            programmeCount += 1;
+            if (programmeCount > 250000) throw new Error('The EPG contains too many programmes (limit: 250000).');
+            var record = {
+              id: p.sourceId + '|' + p.generation + '|p' + programmeCount,
+              sourceId: p.sourceId, generation: p.generation, channelId: item.channel,
+              start: start, stop: stop, title: String(item.title || '').slice(0, 300)
+            };
+            if (item.description) record.description = String(item.description).slice(0, 1000);
+            if (item.categories && item.categories.length) record.categories = [String(item.categories[0]).slice(0, 120)];
+            if (item.icon) record.icon = String(item.icon).slice(0, 500);
+            programmeBatch.push(record);
+          }
+        });
 
-  net.fetchEpg(p.url, { maxBytes: p.maxBytes, maxArchiveBytes: p.maxArchiveBytes, chunkChars: p.chunkChars }, function (chunk, resume) {
-    seq += 1;
-    var key = transferId + ':' + seq;
-    var timer = setTimeout(function () {
-      delete pendingEpgAcks[key];
-      var timeout = new Error('The app did not acknowledge an EPG chunk in time.');
-      timeout.code = 'timeout';
-      resume(timeout);
-    }, 120000);
-    pendingEpgAcks[key] = function () {
-      clearTimeout(timer);
-      delete pendingEpgAcks[key];
-      resume();
-    };
-    message.respond({ returnValue: true, transferId: transferId, chunk: chunk, seq: seq });
-  }, function (err) {
-    if (err) {
-      fail(message, err);
-      return;
-    }
-    seq += 1;
-    message.respond({ returnValue: true, transferId: transferId, done: true, seq: seq });
+        function flush(done) {
+          var records = channelBatch.splice(0, 250);
+          var store = 'epgChannels';
+          if (!records.length) { records = programmeBatch.splice(0, 250); store = 'epg'; }
+          if (!records.length) { done(null); return; }
+          var grouped = Object.create(null);
+          var keys = [];
+          records.forEach(function (record) {
+            var file = store === 'epgChannels'
+              ? path.join(generationDir, 'channels.jsonl')
+              : path.join(generationDir, 'programmes', epgKey(record.channelId) + '.jsonl');
+            if (!grouped[file]) { grouped[file] = []; keys.push(file); }
+            grouped[file].push(record);
+          });
+          var i = 0;
+          function writeNext(err) {
+            if (err) { done(err); return; }
+            if (i >= keys.length) { setImmediate(function () { flush(done); }); return; }
+            var file = keys[i++];
+            appendEpgLines(file, grouped[file], writeNext);
+          }
+          writeNext(null);
+        }
+
+        function cleanupAndFail(err) {
+          if (failed) return;
+          failed = true;
+          removeTree(generationDir, function () {
+            fail(message, err);
+          });
+        }
+
+        net.fetchEpg(p.url, {
+          maxBytes: p.maxBytes || 67108864,
+          maxArchiveBytes: p.maxArchiveBytes || 33554432,
+          timeoutMs: 180000,
+          chunkChars: 128 * 1024
+        }, function (chunk, resume) {
+          if (failed) { resume(new Error('EPG import was cancelled.')); return; }
+          try {
+            bytesReceived += Buffer.byteLength(chunk, 'utf8');
+            parser.feed(chunk);
+          } catch (parseErr) {
+            resume(parseErr);
+            cleanupAndFail(parseErr);
+            return;
+          }
+          flush(function (writeErr) {
+            if (writeErr) {
+              resume(writeErr);
+              cleanupAndFail(writeErr);
+              return;
+            }
+            resume();
+          });
+        }, function (downloadErr) {
+          if (failed) return;
+          if (downloadErr) { cleanupAndFail(downloadErr); return; }
+          try {
+            var stats = parser.finish();
+            if (!stats.channels) throw new Error('The EPG file contains no valid channels.');
+            if (!programmeCount) throw new Error('The EPG file contains channels but no usable programmes.');
+          } catch (parseError) { cleanupAndFail(parseError); return; }
+          flush(function (writeErr) {
+            if (writeErr) { cleanupAndFail(writeErr); return; }
+            message.respond({
+              returnValue: true, generation: p.generation,
+              channels: channelCount, programmes: programmeCount,
+              bytesReceived: bytesReceived, validated: true
+            });
+          });
+        });
+      });
+    });
   });
-});
-
-service.register('ackEpg', function (message) {
-  var p = message.payload || {};
-  var key = String(p.transferId || '') + ':' + String(p.seq || '');
-  var resume = pendingEpgAcks[key];
-  message.respond({ returnValue: true });
-  if (resume) setImmediate(resume);
 });
 
 service.register('probe', function (message) {
