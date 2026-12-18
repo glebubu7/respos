@@ -852,6 +852,23 @@ body.no-sidebar .content {
 .info-panel {
   width: 52rem;
 }
+.channel-info-heading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-bottom: 1rem;
+}
+.channel-info-logo {
+  flex-shrink: 0;
+  width: 8rem;
+  height: 4.5rem;
+  margin-right: 1.25rem;
+}
+.channel-info-heading .dialog-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .info-list {
   margin-top: 1.25rem;
 }
@@ -1089,12 +1106,43 @@ body.no-sidebar .content {
 .player-controls.visible {
   display: block;
 }
-.controls-bar {
+ .controls-bar {
   display: inline-block;
+  min-width: 28rem;
   padding: 1rem 1rem 0 1rem;
-  border-radius: 2.75rem;
-  background: rgba(14, 16, 19, 0.92);
+  border-radius: 1.25rem;
+  background: rgba(14, 16, 19, 0.94);
 }
+.controls-channel {
+  display: flex;
+  align-items: center;
+  padding: 0.5rem 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.controls-logo {
+  flex-shrink: 0;
+  width: 6rem;
+  height: 3.375rem;
+  margin-right: 1rem;
+}
+.controls-channel-text {
+  min-width: 0;
+}
+.controls-channel-number {
+  color: var(--signal);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.controls-channel-name {
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 
 .epg-footer {
   position: fixed;
