@@ -130,7 +130,7 @@ export async function fetchText(url) {
  * @param {string} url
  * @param {(chunk: string) => (void|Promise<void>)} [onChunk]
  */
-export async function fetchEpg(url, onChunk) {
+export async function fetchEpg(url, onChunk, onProgress) {
   if (!hasLunaBus()) {
     const text = await fetchText(url);
     if (onChunk) {
@@ -163,7 +163,7 @@ export async function fetchEpg(url, onChunk) {
         await lunaCall('ackEpg', { transferId: msg.transferId, seq: msg.seq }, 120000);
       }
       return !!msg.done;
-    }, 60000);
+    }, 600000);
   } catch (e) {
     if (e instanceof NetError) throw e;
     if (e.code === 'http') {
