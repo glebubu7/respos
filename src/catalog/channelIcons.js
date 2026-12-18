@@ -5,7 +5,7 @@
  * records are never parsed, indexed, stored, or shown. The XML document is
  * transient; only the compact channel-id/name -> logo URL map is persisted.
  */
-import { openDb, request } from '../store/db.js';
+import { openDb, request, transaction } from '../store/db.js';
 import { fetchText } from '../net/http.js';
 
 export const CHANNEL_ICONS_URL = 'http://epg.one/epg2.xml';
@@ -99,15 +99,49 @@ export function parseChannelIcons(xml) {
   return { map: result, channels: Object.keys(result).filter((k) => k.indexOf('id:') === 0).length };
 }
 
+/**
+ * Read the compact per-key records written by current versions. Also accept
+ * the former single-JSON record so existing installations upgrade in place.
+ */
 export async function loadChannelIcons() {
   await clearLegacyGuideData();
   if (loaded) return iconMap;
-  const rec = await request('channelIcons', 'readonly', (s) => s.get(STORE_ID));
-  if (rec && rec.json) {
-    try { iconMap = JSON.parse(rec.json) || Object.create(null); } catch (_) { iconMap = Object.create(null); }
+  const records = await request('channelIcons', 'readonly', (s) => s.getAll());
+  if (Array.isArray(records)) {
+    const entries = records.filter((item) => item && Object.prototype.hasOwnProperty.call(item, 'value'));
+    if (entries.length) {
+      iconMap = Object.create(null);
+      entries.forEach((item) => { iconMap[item.id] = item.value; });
+    } else {
+      const legacy = records.find((item) => item && item.id === STORE_ID && item.json);
+      if (legacy) {
+        try { iconMap = JSON.parse(legacy.json) || Object.create(null); } catch (_) { iconMap = Object.create(null); }
+      }
+    }
   }
   loaded = true;
   return iconMap;
+}
+
+/** Store each channel-id/name lookup separately, avoiding one huge IDB value. */
+async function saveChannelIconMap(map) {
+  const entries = Object.keys(map).map((key) => ({ id: key, value: map[key] }));
+  const cleared = await transaction('channelIcons', 'readwrite', (tx) => {
+    tx.objectStore('channelIcons').clear();
+    return true;
+  });
+  if (cleared === null) return false;
+  const batchSize = 250;
+  for (let offset = 0; offset < entries.length; offset += batchSize) {
+    const batch = entries.slice(offset, offset + batchSize);
+    const saved = await transaction('channelIcons', 'readwrite', (tx) => {
+      const store = tx.objectStore('channelIcons');
+      batch.forEach((entry) => store.put(entry));
+      return true;
+    });
+    if (saved === null) return false;
+  }
+  return true;
 }
 
 function findIcon(channel) {
@@ -141,11 +175,14 @@ export async function refreshChannelIcons(channels, force) {
     if (!parsed.channels) throw new Error('В XML не найдены каналы с логотипами.');
     iconMap = parsed.map;
     loaded = true;
-    const json = JSON.stringify(iconMap);
-    const saved = await request('channelIcons', 'readwrite', (s) => s.put({
-      id: STORE_ID, json, updatedAt: Date.now(), channels: parsed.channels,
-    }));
-    if (saved === null) throw new Error('Не удалось сохранить список логотипов в хранилище.');
+    const saved = await saveChannelIconMap(iconMap);
+    if (!saved) {
+      // The logos are already available in RAM and have been applied below.
+      // Do not discard a successful download just because persistent storage
+      // on this TV rejected part of the index.
+      applyChannelIcons(channels);
+      throw new Error('Иконки загружены и показаны, но телевизор не смог сохранить их в памяти. Попробуйте очистить кэш логотипов или освободить место.');
+    }
     applyChannelIcons(channels);
     return { channels: parsed.channels, cached: false };
   })();
