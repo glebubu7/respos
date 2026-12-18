@@ -6,6 +6,7 @@
  * IndexedDB is not used anywhere in this module.
  */
 import { fetchEpg } from '../net/http.js';
+import { emitEpgProgress } from './epgProgress.js';
 import { hasLunaBus, lunaCall, lunaSubscribe } from '../net/luna.js';
 import { XMLTVStreamParser } from './xmltvStreamParser.ts';
 import { listEpgSources } from './epgSources.js';
@@ -133,7 +134,7 @@ async function readStoredProgrammes(sourceId, channelId) {
  * Imports one XMLTV source into a new filesystem generation.
  * The helper switches active.json only after parsing and all writes succeed.
  */
-export async function refreshEpgSource(sourceOrId) {
+export async function refreshEpgSource(sourceOrId, onProgress) {
   const source = typeof sourceOrId === 'string'
     ? listEpgSources().find((item) => item.id === sourceOrId)
     : sourceOrId;
@@ -203,7 +204,12 @@ export async function refreshEpgSource(sourceOrId) {
       parser.write(chunk);
       // The helper pauses the network stream until the compact file batch is committed.
       await flushPending(false);
+    }, (transfer) => {
+      const progress = { sourceId: source.id, name: source.name, stage: 'download', loadedBytes: transfer.loadedBytes || 0, totalBytes: transfer.totalBytes || 0 };
+      emitEpgProgress(progress);
+      if (typeof onProgress === 'function') onProgress(progress);
     });
+    emitEpgProgress({ sourceId: source.id, name: source.name, stage: 'parse', loadedBytes: 0, totalBytes: 0 });
     parser.finish();
     if (parser.stats.incomplete) throw new Error('The XMLTV document is incomplete.');
     if (parser.stats.malformed) {
@@ -216,6 +222,7 @@ export async function refreshEpgSource(sourceOrId) {
     const status = await commitGeneration(source.id, generation, counts);
     begun = false;
     delete sourceErrors[source.id];
+    emitEpgProgress({ sourceId: source.id, name: source.name, stage: 'complete', loadedBytes: 0, totalBytes: 0, channels: counts.channels, programmes: counts.programmes });
     return {
       sourceId: source.id,
       generation,
@@ -225,6 +232,7 @@ export async function refreshEpgSource(sourceOrId) {
     };
   } catch (error) {
     sourceErrors[source.id] = error && error.message ? error.message : String(error);
+    emitEpgProgress({ sourceId: source.id, name: source.name, stage: 'error', error: sourceErrors[source.id] });
     if (begun) await abortGeneration(source.id, generation);
     throw error;
   }
