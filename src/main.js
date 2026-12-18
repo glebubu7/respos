@@ -17,8 +17,8 @@ import { registerNavigation, openSection, openItem } from './ui/navigate.js';
 import { closeTopModal, confirmDialog, hasModal } from './ui/overlay.js';
 import { initLogoCache } from './cache/logoCache.js';
 import { getSettings, onSettingsChange, updateSettings } from './settings.js';
-import { catalog, loadActive, refreshCatalogEpgMatches } from './catalog/catalog.js';
-import { refreshDueEpgSources } from './catalog/epgScheduler.js';
+import { catalog, loadActive } from './catalog/catalog.js';
+import { loadChannelIcons, refreshChannelIcons } from './catalog/channelIcons.js';
 import { lastWatched } from './userdata.js';
 
 import { ChannelsScreen } from './screens/live.js';
@@ -26,7 +26,6 @@ import { SearchScreen } from './screens/search.js';
 import { SourcesScreen } from './screens/sources.js';
 import { SettingsScreen } from './screens/settings.js';
 import { PlayerScreen } from './screens/player.js';
-import { GuideScreen } from './screens/guide.js';
 import { welcomeNotice } from './screens/about.js';
 
 const appRoot = document.getElementById('app');
@@ -46,7 +45,6 @@ const router = new Router(content, {
 registerNavigation(router, {
   player: (item, extra) => new PlayerScreen(item, extra),
   'section:live': () => new ChannelsScreen('live'),
-  'section:guide': () => new GuideScreen(),
   'section:favourites': () => new ChannelsScreen('favourites'),
   'section:recent': () => new ChannelsScreen('recent'),
   'section:search': () => new SearchScreen(),
@@ -141,13 +139,14 @@ async function start() {
   document.body.classList.toggle('dev', __DEV__);
   // Restore the saved playlist before doing non-essential cache maintenance.
   // Logo-cache scanning must never delay the offline-first channel list.
+  await loadChannelIcons().catch(() => {});
   const playlistReady = loadActive();
   applyLogoSettings().catch((error) => {
     console.warn('Could not initialise logo cache', error);
   });
   await playlistReady;
-  // Show cached channel data first; guide refresh continues independently.
-  refreshDueEpgSources().then(() => refreshCatalogEpgMatches()).catch(() => {});
+  // Channel artwork is independent from programme data; refresh it quietly.
+  refreshChannelIcons(catalog.channels, false).catch((error) => console.warn('Channel icons refresh failed', error));
   openSection('live');
   startupComplete = true;
 
@@ -180,8 +179,8 @@ async function refreshAfterResume() {
   resumeRefresh = (async () => {
     try {
       await loadActive();
-      await refreshDueEpgSources();
-      await refreshCatalogEpgMatches();
+      await loadChannelIcons();
+      await refreshChannelIcons(catalog.channels, false);
     } catch (error) {
       console.warn('Could not refresh Respos after resume', error);
     }

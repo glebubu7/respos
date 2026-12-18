@@ -20,8 +20,7 @@ import {
 } from './model.js';
 import { activeSource, getSource } from './sources.js';
 import { REFRESH_POLICIES, getSettings } from '../settings.js';
-import { refreshDueEpgSources } from './epgScheduler.js';
-import { getEpgMatches } from './epgEngine.js';
+import { applyChannelIcons } from './channelIcons.js';
 
 /** Most channels kept from one playlist; more would strain the TV's RAM. */
 export const MAX_CHANNELS = 60000;
@@ -56,8 +55,6 @@ export const catalog = {
   refreshing: false,
   /** Message of the last failed refresh of the active source, or ''. */
   error: '',
-  /** M3U channel key → matched XMLTV metadata. */
-  epgMatches: {},
 };
 
 const listeners = [];
@@ -84,7 +81,7 @@ function emit() {
 /** Rebuilds the active catalog's EPG match map without changing channel keys. */
 export async function refreshCatalogEpgMatches() {
   if (!catalog.channels.length) {
-    catalog.epgMatches = {};
+    applyChannelIcons(channels);
     return catalog.epgMatches;
   }
   try {
@@ -174,7 +171,6 @@ export async function loadActive() {
   }
   if (!loaded) install(source, []);
   emit();
-  refreshCatalogEpgMatches();
 
   const meta = catalogMeta(source.id);
   const policy = REFRESH_POLICIES[getSettings().refresh] || REFRESH_POLICIES.week;
@@ -264,9 +260,6 @@ async function doRefresh(sourceId) {
     };
     writeMeta(all);
 
-    // Playlist refreshes never discover or download EPG URLs.
-    // Independently configured manual EPG sources keep their own schedule.
-    refreshDueEpgSources().then(() => refreshCatalogEpgMatches()).catch(() => {});
 
     if (isActive()) {
       install(source, channels);

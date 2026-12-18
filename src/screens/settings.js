@@ -17,6 +17,7 @@ import {
   clearFailed, clearRecent, failedCount, favouriteCount, forgetSource, recentCount, resetUserData,
 } from '../userdata.js';
 import { clearLogoCache, logoStats } from '../cache/logoCache.js';
+import { refreshChannelIcons } from '../catalog/channelIcons.js';
 import {
   chooseOption, confirmDialog, openModal, pickBySearch, promptText, toast,
 } from '../ui/overlay.js';
@@ -26,12 +27,11 @@ import {
   PROJECT, UPSTREAM, aboutContent,
 } from './about.js';
 import { showLink } from '../ui/linkDialog.js';
-import { getEpgChannelList, getEpgStatus, refreshEpgSource, removeEpgSourceData, onEpgProgress } from '../catalog/epgEngine.js';
+import { getEpgStatus, removeEpgSourceData } from '../catalog/epgEngine.js';
 import { addEpgSource, listEpgSources, setEpgSourceEnabled, removeEpgSource, resetEpgSources } from '../catalog/epgSources.js';
-import { refreshAllEpgSources } from '../catalog/epgScheduler.js';
 import { lunaCall } from '../net/luna.js';
 import qrcode from 'qrcode-generator';
-import { getEpgMappings, setEpgMapping, removeEpgMapping, resetEpgMappings } from '../catalog/epgMatch.js';
+import { resetEpgMappings } from '../catalog/epgMatch.js';
 
 export class SettingsScreen extends Screen {
   constructor() {
@@ -471,43 +471,16 @@ export class SettingsScreen extends Screen {
       this.render();
     }));
 
-    section('Телепрограмма (EPG)');
-    if (this.epgProgressState) {
-      const progress = this.epgProgressState;
-      const stages = {
-        download: 'Загрузка файла',
-        'parse-store': 'Разбор XMLTV и сохранение',
-        validate: 'Проверка целостности',
-        complete: 'Готово',
-      };
-      const megabytes = (progress.bytesProcessed / (1024 * 1024)).toFixed(1);
-      items.push(h('div', { class: 'epg-progress-row' }, [
-        h('div', { class: 'epg-progress-caption' }, [
-          h('span', { class: 'epg-progress-title' }, 'EPG: ' + progress.sourceName),
-          h('span', { class: 'epg-progress-stage' }, (stages[progress.stage] || 'Обработка')
-            + ' · ' + megabytes + ' МБ · ' + progress.channels + ' каналов · ' + progress.programmes + ' передач'),
-        ]),
-        h('div', { class: 'epg-progress-track' }, [
-          h('div', { class: 'epg-progress-fill' }),
-        ]),
-      ]));
-    }
-    items.push(this.picker('epgRefresh', 'Обновлять телепрограмму', Object.keys(REFRESH_POLICIES).map((k) => ({ label: REFRESH_POLICIES[k].label, value: k }))));
-    items.push(this.row('epgRefreshNow', 'Обновить телепрограмму сейчас', 'Все включённые источники', async () => {
-      toast('Обновление телепрограммы…');
-      const results = await refreshAllEpgSources();
-      await refreshCatalogEpgMatches();
-      const ok = results.filter((item) => item.ok).length;
-      const failed = results.length - ok;
-      toast(failed ? `EPG обновлено: ${ok}, ошибок: ${failed}` : `EPG обновлено: ${ok}` , failed ? 'error' : '');
+    section('Логотипы телеканалов');
+    items.push(this.row('iconsRefresh', 'Обновить логотипы сейчас', 'EPG.ONE · только иконки', async () => {
+      toast('Загружаю список логотипов…');
+      try {
+        const result = await refreshChannelIcons(catalog.channels, true);
+        toast('Логотипы обновлены: ' + result.channels + ' каналов');
+      } catch (error) { toast('Не удалось обновить логотипы: ' + (error.message || error), 'error'); }
       this.render();
-    }));
-    const epgMatchedCount = Object.keys(catalog.epgMatches || {}).length;
-    items.push(this.row('epgMapping', 'Сопоставление каналов EPG', epgMatchedCount + ' / ' + catalog.channels.length, () => this.editEpgMapping(),
-      'OK — настроить вручную или исправить автоматическое сопоставление'));
-    items.push(this.row('epgSources', 'Источники телепрограммы', listEpgSources().length + ' · управление', () => this.manageEpgSources(),
-      'Добавить URL XMLTV, включить, отключить, обновить или удалить источник'));
-    items.push(this.row('epgAddSource', 'Добавить источник EPG', 'XMLTV URL', () => this.addManualEpgSource()));
+    }, 'Из epg2.xml берутся только названия каналов и ссылки на логотипы. Телепрограмма не загружается в базу.'));
+    items.push(this.row('iconsSource', 'Источник логотипов', 'http://epg.one/epg2.xml', () => toast('Используется встроенный источник EPG.ONE')));
 
     section('Скрытие каналов');
     items.push(this.toggle('hideGeo', 'Каналы с региональными ограничениями', 'Доступны только в отдельных странах'));
