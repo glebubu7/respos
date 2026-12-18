@@ -436,6 +436,21 @@ service.register('epgImport', function (message) {
           });
         }
 
+        var lastProgressBytes = 0;
+        function reportProgress(stage, done) {
+          if (!p.subscribe) return;
+          message.respond({
+            returnValue: true,
+            progress: true,
+            done: !!done,
+            stage: stage,
+            bytesProcessed: bytesReceived,
+            channels: channelCount,
+            programmes: programmeCount
+          });
+        }
+        reportProgress('download', false);
+
         net.fetchEpg(p.url, {
           maxBytes: p.maxBytes || 67108864,
           maxArchiveBytes: p.maxArchiveBytes || 33554432,
@@ -446,6 +461,10 @@ service.register('epgImport', function (message) {
           try {
             bytesReceived += Buffer.byteLength(chunk, 'utf8');
             parser.feed(chunk);
+            if (bytesReceived - lastProgressBytes >= 1024 * 1024) {
+              lastProgressBytes = bytesReceived;
+              reportProgress('parse-store', false);
+            }
           } catch (parseErr) {
             resume(parseErr);
             cleanupAndFail(parseErr);
@@ -462,6 +481,7 @@ service.register('epgImport', function (message) {
         }, function (downloadErr) {
           if (failed) return;
           if (downloadErr) { cleanupAndFail(downloadErr); return; }
+          reportProgress('validate', false);
           try {
             var stats = parser.finish();
             if (!stats.channels) throw new Error('The EPG file contains no valid channels.');
@@ -471,7 +491,7 @@ service.register('epgImport', function (message) {
             if (writeErr) { cleanupAndFail(writeErr); return; }
             delete activeEpgImports[importKey];
             message.respond({
-              returnValue: true, generation: p.generation,
+              returnValue: true, done: true, progress: true, stage: 'complete', generation: p.generation,
               channels: channelCount, programmes: programmeCount,
               bytesReceived: bytesReceived, validated: true
             });

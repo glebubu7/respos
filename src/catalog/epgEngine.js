@@ -12,7 +12,7 @@ import { XMLTVStreamParser } from './xmltvStreamParser.ts';
 import { listEpgSources } from './epgSources.js';
 import { programmeWindow, programmesInRange } from './epgQuery.js';
 import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
-import { hasLunaBus, lunaCall } from '../net/luna.js';
+import { hasLunaBus, lunaCall, lunaSubscribe } from '../net/luna.js';
 import {
   beginEpgFileGeneration, writeEpgFileBatch,
   readEpgFileChannels, readEpgFileProgrammes, removeEpgFileGeneration,
@@ -32,6 +32,30 @@ const MAX_TITLE_LENGTH = FILE_STORAGE_AVAILABLE ? 300 : 180;
 const MAX_DESCRIPTION_LENGTH = FILE_STORAGE_AVAILABLE ? 1000 : 300;
 let generationSequence = 0;
 const sourceErrors = Object.create(null);
+const epgProgressListeners = [];
+
+export function onEpgProgress(listener) {
+  if (typeof listener !== 'function') return () => {};
+  epgProgressListeners.push(listener);
+  return () => {
+    const index = epgProgressListeners.indexOf(listener);
+    if (index >= 0) epgProgressListeners.splice(index, 1);
+  };
+}
+
+function publishEpgProgress(source, progress) {
+  const value = progress ? {
+    sourceId: source.id,
+    sourceName: source.name || source.id,
+    stage: progress.stage || 'download',
+    bytesProcessed: Number(progress.bytesProcessed) || 0,
+    channels: Number(progress.channels) || 0,
+    programmes: Number(progress.programmes) || 0,
+  } : null;
+  epgProgressListeners.slice().forEach((listener) => {
+    try { listener(source.id, value); } catch (error) { console.warn('EPG progress listener failed', error); }
+  });
+}
 
 function makeGeneration() {
   generationSequence += 1;
@@ -285,6 +309,30 @@ async function compactEpgStorage() {
 }
 
 /**
+ * Removes legacy IndexedDB EPG rows after a complete file-backed generation
+ * has been activated. Playlist catalogues and logos are in separate stores.
+ */
+async function clearLegacyEpgStorage() {
+  const db = await openDb();
+  if (!db) return false;
+  return new Promise((resolve, reject) => {
+    let tx;
+    try {
+      tx = db.transaction(['epg', 'epgChannels', 'epgMeta'], 'readwrite');
+      tx.objectStore('epg').clear();
+      tx.objectStore('epgChannels').clear();
+      tx.objectStore('epgMeta').clear();
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || new Error('Could not clear legacy EPG storage.'));
+    tx.onabort = () => reject(tx.error || new Error('Legacy EPG storage cleanup was aborted.'));
+  });
+}
+
+/**
  * Refreshes one EPG source.
  * Returns counts and the active generation; throws on download, parse or
  * storage errors without replacing the previously active generation.
@@ -388,13 +436,21 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
     if (fileStorage) {
       // On webOS, the helper performs the entire HTTP -> decompress -> parse
       // -> staging-file pipeline. No XML payload or per-chunk ACK crosses Luna.
-      const imported = await lunaCall('epgImport', {
+      let imported = null;
+      await lunaSubscribe('epgImport', {
         url: source.url,
         sourceId: source.id,
         generation,
         keepGeneration: previous && previous.storage === 'file' ? previous.generation : '',
         maxBytes: 64 * 1024 * 1024,
         maxArchiveBytes: 32 * 1024 * 1024,
+      }, (message) => {
+        if (message.progress) publishEpgProgress(source, message);
+        if (message.done) {
+          imported = message;
+          return true;
+        }
+        return false;
       }, 900000);
       if (!imported || imported.returnValue !== true || imported.validated !== true) {
         throw new Error(imported && imported.errorText || 'The helper could not validate the EPG file.');
@@ -424,7 +480,7 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
     // Once the file generation is active, reclaim stale IndexedDB EPG rows
     // left by earlier interrupted imports. The active file generation itself
     // is represented by metadata only and is never deleted by this sweep.
-    if (fileStorage) compactEpgStorage().catch(() => {});
+    if (fileStorage) clearLegacyEpgStorage().catch(() => {});
     if (previous && previous.generation !== generation) {
       // Cleanup is deliberately after activation. Cleanup failure must not
       // make a successfully imported guide appear to have failed.
@@ -432,6 +488,7 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
     }
 
     delete sourceErrors[source.id];
+    publishEpgProgress(source, null);
     return {
       sourceId: source.id,
       generation,
@@ -441,6 +498,7 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
     };
   } catch (error) {
     const message = error && error.message ? error.message : String(error);
+    publishEpgProgress(source, null);
     // Remove an incomplete generation before retrying. The active generation
     // pointer is untouched, so the last known-good guide remains available.
     await removeGeneration(source.id, generation, fileStorage ? 'file' : 'indexeddb').catch(() => {});
