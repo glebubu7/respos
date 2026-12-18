@@ -16,6 +16,7 @@ import { hasLunaBus, lunaCall } from '../net/luna.js';
 import {
   beginEpgFileGeneration, writeEpgFileBatch,
   readEpgFileChannels, readEpgFileProgrammes, removeEpgFileGeneration,
+  getEpgFileMeta, activateEpgFileGeneration, removeEpgFileSource,
 } from './epgFileStore.js';
 
 const BATCH_SIZE = 250;
@@ -150,6 +151,12 @@ async function readChannelGeneration(channelId, sourceId, generation, onRecord) 
 }
 
 async function getMeta(id) {
+  if (FILE_STORAGE_AVAILABLE) {
+    const sourceId = String(id).replace(/^active:/, '');
+    const result = await lunaCall('epgGetMeta', { sourceId }, 30000);
+    if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not read EPG metadata.');
+    return result.meta || null;
+  }
   const db = await openDb();
   if (!db) throw new Error(dbAvailabilityError());
   return new Promise((resolve, reject) => {
@@ -170,6 +177,13 @@ async function getMeta(id) {
 }
 
 async function activateGeneration(sourceId, generation, counts, storage) {
+  if (storage === 'file') {
+    const result = await lunaCall('epgActivate', {
+      sourceId, generation, channels: counts.channels, programmes: counts.programmes
+    }, 60000);
+    if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not activate EPG data.');
+    return true;
+  }
   const db = await openDb();
   if (!db) throw new Error(dbAvailabilityError());
   return new Promise((resolve, reject) => {
@@ -554,6 +568,11 @@ export async function getEpgChannelList() {
 export async function removeEpgSourceData(sourceId) {
   if (!sourceId) return false;
   try {
+    if (FILE_STORAGE_AVAILABLE) {
+      const result = await lunaCall('epgRemoveSource', { sourceId }, 60000);
+      if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not remove EPG source files.');
+      return true;
+    }
     const meta = await getMeta('active:' + sourceId);
     if (meta && meta.generation) await removeGeneration(sourceId, meta.generation, meta.storage);
     const result = await transaction('epgMeta', 'readwrite', (tx) => {
