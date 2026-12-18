@@ -146,6 +146,7 @@ function begin(sourceId, generation, cb) {
       if (writeErr) { fail(writeErr); return; }
       cb(null);
     });
+    });
   });
 }
 
