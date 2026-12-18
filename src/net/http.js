@@ -142,7 +142,7 @@ export async function fetchEpg(url, onChunk, onProgress) {
 
   const parts = onChunk ? null : [];
   let size = 0;
-  const maxChars = 256 * 1024 * 1024;
+  const maxChars = 512 * 1024 * 1024;
 
   try {
     await lunaSubscribe('fetchEpg', {
@@ -160,7 +160,7 @@ export async function fetchEpg(url, onChunk, onProgress) {
         } else {
           parts.push(msg.chunk);
         }
-        await lunaCall('ackEpg', { transferId: msg.transferId, seq: msg.seq }, 120000);
+        await lunaCall('ackEpg', { transferId: msg.transferId, seq: msg.seq }, 600000);
       }
       return !!msg.done;
     }, 600000);
