@@ -80,7 +80,7 @@ export function lunaSubscribe(method, params, onMessage, idleTimeoutMs) {
     };
     const arm = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => finish(reject, new Error('The helper service stopped answering.')), idleTimeoutMs || 45000);
+      timer = setTimeout(() => finish(reject, new Error('The helper service stopped answering.')), idleTimeoutMs || 180000);
     };
     arm();
     bridge.onservicecallback = (msg) => {
