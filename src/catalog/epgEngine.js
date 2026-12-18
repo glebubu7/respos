@@ -281,7 +281,8 @@ async function compactEpgStorage() {
  * Returns counts and the active generation; throws on download, parse or
  * storage errors without replacing the previously active generation.
  */
-export async function refreshEpgSource(sourceOrId) {
+export async function refreshEpgSource(sourceOrId, retryAttempt) {
+  const attempt = Number(retryAttempt) || 0;
   const source = typeof sourceOrId === 'string'
     ? listEpgSources().find((item) => item.id === sourceOrId)
     : sourceOrId;
@@ -417,10 +418,16 @@ export async function refreshEpgSource(sourceOrId) {
       updatedAt: Date.now(),
     };
   } catch (error) {
-    sourceErrors[source.id] = error && error.message ? error.message : String(error);
-    // Remove an incomplete, never-activated generation. The previous active
-    // generation pointer is untouched, so existing guide data remains usable.
+    const message = error && error.message ? error.message : String(error);
+    // Remove an incomplete generation before retrying. The active generation
+    // pointer is untouched, so the last known-good guide remains available.
     await removeGeneration(source.id, generation, fileStorage ? 'file' : 'indexeddb').catch(() => {});
+    const retryable = /connection was interrupted|connection closed before|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|socket hang up|server took too long/i.test(message);
+    if (retryable && attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 2000 : 5000));
+      return refreshEpgSource(source, attempt + 1);
+    }
+    sourceErrors[source.id] = message;
     throw error;
   }
 }
