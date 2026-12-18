@@ -195,6 +195,11 @@ export async function refreshEpgSource(sourceOrId) {
     await beginGeneration(source.id, generation);
     begun = true;
     await fetchEpg(source.url, async (chunk) => {
+      // Renew the helper-side lock on every network chunk, even when the
+      // parser has not accumulated a full write batch yet.
+      if (hasLunaBus()) {
+        await serviceCall('epgTouch', { sourceId: source.id, generation });
+      }
       parser.write(chunk);
       // The helper pauses the network stream until the compact file batch is committed.
       await flushPending(false);
