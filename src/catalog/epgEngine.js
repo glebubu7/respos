@@ -12,20 +12,23 @@ import { XMLTVStreamParser } from './xmltvStreamParser.ts';
 import { listEpgSources } from './epgSources.js';
 import { programmeWindow, programmesInRange } from './epgQuery.js';
 import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
+import { hasLunaBus } from '../net/luna.js';
+import {
+  beginEpgFileGeneration, writeEpgFileBatch,
+  readEpgFileChannels, readEpgFileProgrammes, removeEpgFileGeneration,
+} from './epgFileStore.js';
 
 const BATCH_SIZE = 250;
-const MAX_CHANNELS = 20000;
-const MAX_PROGRAMMES = 60000;
-// Approximate UTF-16 JSON payload budget per new source generation. The
-// previous generation remains active until the new one is fully committed.
-const MAX_STORED_BYTES = 8 * 1024 * 1024;
-// Keep the guide deliberately small for webOS TVs with limited flash storage.
-// A short past window preserves the currently airing programme; seven days
-// ahead is enough for normal EPG browsing without storing months of XMLTV data.
-const EPG_PAST_WINDOW_MS = 6 * 60 * 60 * 1000;
-const EPG_FUTURE_WINDOW_MS = 48 * 60 * 60 * 1000;
-const MAX_TITLE_LENGTH = 180;
-const MAX_DESCRIPTION_LENGTH = 300;
+const FILE_STORAGE_AVAILABLE = hasLunaBus();
+// The service-backed filesystem has a separate persistence path from the
+// WebView's IndexedDB quota, so it can safely retain a larger guide.
+const MAX_CHANNELS = FILE_STORAGE_AVAILABLE ? 50000 : 20000;
+const MAX_PROGRAMMES = FILE_STORAGE_AVAILABLE ? 250000 : 60000;
+const MAX_STORED_BYTES = FILE_STORAGE_AVAILABLE ? 128 * 1024 * 1024 : 8 * 1024 * 1024;
+const EPG_PAST_WINDOW_MS = FILE_STORAGE_AVAILABLE ? 24 * 60 * 60 * 1000 : 6 * 60 * 60 * 1000;
+const EPG_FUTURE_WINDOW_MS = FILE_STORAGE_AVAILABLE ? 7 * 24 * 60 * 60 * 1000 : 48 * 60 * 60 * 1000;
+const MAX_TITLE_LENGTH = FILE_STORAGE_AVAILABLE ? 300 : 180;
+const MAX_DESCRIPTION_LENGTH = FILE_STORAGE_AVAILABLE ? 1000 : 300;
 let generationSequence = 0;
 const sourceErrors = Object.create(null);
 
@@ -46,8 +49,12 @@ function idbRange(value) {
   return typeof IDBKeyRange !== 'undefined' ? IDBKeyRange.only(value) : value;
 }
 
-async function putBatch(storeName, records) {
+async function putBatch(storeName, records, sourceId, generation, fileStorage) {
   if (!records.length) return true;
+  if (fileStorage) {
+    await writeEpgFileBatch(storeName, sourceId, generation, records);
+    return true;
+  }
   const db = await openDb();
   if (!db) throw new Error(dbAvailabilityError());
   return new Promise((resolve, reject) => {
@@ -162,7 +169,7 @@ async function getMeta(id) {
   });
 }
 
-async function activateGeneration(sourceId, generation, counts) {
+async function activateGeneration(sourceId, generation, counts, storage) {
   const db = await openDb();
   if (!db) throw new Error(dbAvailabilityError());
   return new Promise((resolve, reject) => {
@@ -176,6 +183,7 @@ async function activateGeneration(sourceId, generation, counts) {
         updatedAt: Date.now(),
         channels: counts.channels,
         programmes: counts.programmes,
+        storage: storage || 'indexeddb',
       });
     } catch (error) {
       reject(error);
@@ -188,8 +196,12 @@ async function activateGeneration(sourceId, generation, counts) {
 }
 
 /** Remove records from an older generation after the new one is active. */
-async function removeGeneration(sourceId, generation) {
+async function removeGeneration(sourceId, generation, storage) {
   if (!generation) return;
+  if (storage === 'file') {
+    await removeEpgFileGeneration(sourceId, generation);
+    return;
+  }
   const db = await openDb();
   if (!db) return;
   for (const storeName of ['epg', 'epgChannels']) {
@@ -276,9 +288,10 @@ export async function refreshEpgSource(sourceOrId) {
   if (!source || !source.id || !source.url) throw new Error('EPG source was not found.');
   if (source.enabled === false) throw new Error('This EPG source is disabled.');
 
-  // Reclaim orphaned data from interrupted/older imports before allocating
-  // another generation. Never delete any currently active source generation.
-  await compactEpgStorage();
+  const fileStorage = hasLunaBus();
+  // IndexedDB fallback keeps browser development working. On webOS, EPG
+  // records are written by the helper service to persistent files instead.
+  if (!fileStorage) await compactEpgStorage();
   const previous = await getMeta('active:' + source.id);
   const generation = makeGeneration();
   const channels = [];
@@ -291,25 +304,25 @@ export async function refreshEpgSource(sourceOrId) {
   function accountRecord(record) {
     storedBytes += JSON.stringify(record).length * 2;
     if (storedBytes > MAX_STORED_BYTES) {
-      throw new Error('The EPG guide exceeds the 8 MB per-source safety limit. Reduce the guide size or use a smaller EPG source.');
+      throw new Error('The EPG guide exceeds the ' + Math.round(MAX_STORED_BYTES / (1024 * 1024)) + ' MB per-source safety limit. Reduce the guide size or use a smaller EPG source.');
     }
   }
 
   async function flushPending(force) {
     while (channels.length >= BATCH_SIZE || (force && channels.length)) {
       const batch = channels.splice(0, BATCH_SIZE);
-      await putBatch('epgChannels', batch);
+      await putBatch('epgChannels', batch, source.id, generation, fileStorage);
     }
     while (programmes.length >= BATCH_SIZE || (force && programmes.length)) {
       const batch = programmes.splice(0, BATCH_SIZE);
-      await putBatch('epg', batch);
+      await putBatch('epg', batch, source.id, generation, fileStorage);
     }
   }
 
   const parser = new XMLTVStreamParser({}, {
     channel(id, item) {
       if (channelIds[id]) return;
-      if (channelSequence >= MAX_CHANNELS) throw new Error('The EPG contains too many channels (limit: 50,000).');
+      if (channelSequence >= MAX_CHANNELS) throw new Error('The EPG contains too many channels (limit: 20,000).');
       channelIds[id] = true;
       channelSequence += 1;
       const names = [item.name].concat(item.aliases || []).filter(Boolean);
@@ -333,7 +346,7 @@ export async function refreshEpgSource(sourceOrId) {
       // main protection against QuotaExceededError on TVs with small storage.
       if (stop < now - EPG_PAST_WINDOW_MS || start > now + EPG_FUTURE_WINDOW_MS) return;
 
-      if (programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes (limit: 250,000).');
+      if (programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes (limit: 60,000).');
       const title = String(item.title || '').slice(0, MAX_TITLE_LENGTH);
       const description = String(item.description || '').slice(0, MAX_DESCRIPTION_LENGTH);
       const record = {
@@ -362,6 +375,12 @@ export async function refreshEpgSource(sourceOrId) {
   });
 
   try {
+    if (fileStorage) {
+      await beginEpgFileGeneration(
+        source.id, generation,
+        previous && previous.storage === 'file' ? previous.generation : ''
+      );
+    }
     await fetchEpg(source.url, async (chunk) => {
       parser.write(chunk);
       // The helper pauses the HTTP stream until this callback resolves and
@@ -378,11 +397,11 @@ export async function refreshEpgSource(sourceOrId) {
     if (!counts.channels) throw new Error('The EPG file contains no valid channels.');
     await flushPending(true);
 
-    await activateGeneration(source.id, generation, counts);
+    await activateGeneration(source.id, generation, counts, fileStorage ? 'file' : 'indexeddb');
     if (previous && previous.generation !== generation) {
       // Cleanup is deliberately after activation. Cleanup failure must not
       // make a successfully imported guide appear to have failed.
-      removeGeneration(source.id, previous.generation).catch(() => {});
+      removeGeneration(source.id, previous.generation, previous.storage).catch(() => {});
     }
 
     delete sourceErrors[source.id];
@@ -397,7 +416,7 @@ export async function refreshEpgSource(sourceOrId) {
     sourceErrors[source.id] = error && error.message ? error.message : String(error);
     // Remove an incomplete, never-activated generation. The previous active
     // generation pointer is untouched, so existing guide data remains usable.
-    await removeGeneration(source.id, generation);
+    await removeGeneration(source.id, generation, fileStorage ? 'file' : 'indexeddb').catch(() => {});
     throw error;
   }
 }
@@ -453,22 +472,32 @@ export async function getEpgProgrammes(channelId) {
   for (const source of sources) {
     const meta = await getMeta('active:' + source.id);
     if (!meta || !meta.generation) continue;
-    const indexedCount = await readChannelGeneration(channelId, source.id, meta.generation, (item) => {
-      const key = item.start + '|' + item.stop + '|' + item.title;
-      if (seen[key]) return;
-      seen[key] = true;
-      output.push(item);
-    });
-    // Older saved generations predate the channelId index field and are
-    // scanned once per request until their source is refreshed.
-    if (!indexedCount) {
-      await readGeneration('epg', meta.generation, (item) => {
-        if (item.sourceId !== source.id || item.channel !== channelId) return;
+    if (meta.storage === 'file') {
+      const rows = await readEpgFileProgrammes(source.id, meta.generation, channelId);
+      rows.forEach((item) => {
         const key = item.start + '|' + item.stop + '|' + item.title;
         if (seen[key]) return;
         seen[key] = true;
         output.push(item);
       });
+    } else {
+      const indexedCount = await readChannelGeneration(channelId, source.id, meta.generation, (item) => {
+        const key = item.start + '|' + item.stop + '|' + item.title;
+        if (seen[key]) return;
+        seen[key] = true;
+        output.push(item);
+      });
+      // Older saved generations predate the channelId index field and are
+      // scanned once per request until their source is refreshed.
+      if (!indexedCount) {
+        await readGeneration('epg', meta.generation, (item) => {
+          if (item.sourceId !== source.id || item.channel !== channelId) return;
+          const key = item.start + '|' + item.stop + '|' + item.title;
+          if (seen[key]) return;
+          seen[key] = true;
+          output.push(item);
+        });
+      }
     }
   }
   output.sort((a, b) => a.start - b.start);
@@ -482,9 +511,16 @@ export async function getEpgChannelList() {
   for (const source of sources) {
     const meta = await getMeta('active:' + source.id);
     if (!meta || !meta.generation) continue;
-    await readGeneration('epgChannels', meta.generation, (item) => {
-      if (item.sourceId === source.id) output.push(item);
-    });
+    if (meta.storage === 'file') {
+      const rows = await readEpgFileChannels(source.id, meta.generation);
+      rows.forEach((item) => {
+        if (item.sourceId === source.id) output.push(item);
+      });
+    } else {
+      await readGeneration('epgChannels', meta.generation, (item) => {
+        if (item.sourceId === source.id) output.push(item);
+      });
+    }
   }
   return output;
 }
@@ -494,7 +530,7 @@ export async function removeEpgSourceData(sourceId) {
   if (!sourceId) return false;
   try {
     const meta = await getMeta('active:' + sourceId);
-    if (meta && meta.generation) await removeGeneration(sourceId, meta.generation);
+    if (meta && meta.generation) await removeGeneration(sourceId, meta.generation, meta.storage);
     const result = await transaction('epgMeta', 'readwrite', (tx) => {
       tx.objectStore('epgMeta').delete('active:' + sourceId);
       return true;
