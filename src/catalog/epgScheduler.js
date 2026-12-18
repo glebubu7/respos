@@ -13,7 +13,7 @@ import {
 
 let activeRun = null;
 
-async function runRefresh(force) {
+async function runRefresh(force, onProgress) {
   const statuses = await getEpgStatus();
   const policyKey = getSettings().epgRefresh || 'day';
   const policy = REFRESH_POLICIES[policyKey] || REFRESH_POLICIES.day;
@@ -28,7 +28,7 @@ async function runRefresh(force) {
   const results = [];
   for (const source of selected) {
     try {
-      const result = await refreshEpgSource(source.id);
+      const result = await refreshEpgSource(source.id, onProgress);
       results.push({ sourceId: source.id, name: source.name, ok: true, result });
     } catch (error) {
       results.push({
@@ -43,15 +43,15 @@ async function runRefresh(force) {
 }
 
 /** Refreshes only sources whose independent EPG policy is due. */
-export function refreshDueEpgSources() {
+export function refreshDueEpgSources(onProgress) {
   if (activeRun) return activeRun;
-  activeRun = runRefresh(false).finally(() => { activeRun = null; });
+  activeRun = runRefresh(false, onProgress).finally(() => { activeRun = null; });
   return activeRun;
 }
 
 /** Explicit user request: refresh every enabled source regardless of age. */
-export function refreshAllEpgSources() {
+export function refreshAllEpgSources(onProgress) {
   if (activeRun) return activeRun;
-  activeRun = runRefresh(true).finally(() => { activeRun = null; });
+  activeRun = runRefresh(true, onProgress).finally(() => { activeRun = null; });
   return activeRun;
 }
