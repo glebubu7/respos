@@ -14,18 +14,18 @@ import { programmeWindow, programmesInRange } from './epgQuery.js';
 import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
 
 const BATCH_SIZE = 250;
-const MAX_CHANNELS = 50000;
-const MAX_PROGRAMMES = 250000;
+const MAX_CHANNELS = 20000;
+const MAX_PROGRAMMES = 60000;
 // Approximate UTF-16 JSON payload budget per new source generation. The
 // previous generation remains active until the new one is fully committed.
-const MAX_STORED_BYTES = 32 * 1024 * 1024;
+const MAX_STORED_BYTES = 8 * 1024 * 1024;
 // Keep the guide deliberately small for webOS TVs with limited flash storage.
 // A short past window preserves the currently airing programme; seven days
 // ahead is enough for normal EPG browsing without storing months of XMLTV data.
-const EPG_PAST_WINDOW_MS = 24 * 60 * 60 * 1000;
-const EPG_FUTURE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_TITLE_LENGTH = 300;
-const MAX_DESCRIPTION_LENGTH = 1200;
+const EPG_PAST_WINDOW_MS = 6 * 60 * 60 * 1000;
+const EPG_FUTURE_WINDOW_MS = 48 * 60 * 60 * 1000;
+const MAX_TITLE_LENGTH = 180;
+const MAX_DESCRIPTION_LENGTH = 300;
 let generationSequence = 0;
 const sourceErrors = Object.create(null);
 
@@ -217,6 +217,54 @@ async function removeGeneration(sourceId, generation) {
 }
 
 /**
+ * Remove abandoned/inactive generations left by interrupted imports.
+ * Active generations for every configured source are retained.
+ */
+async function compactEpgStorage() {
+  const db = await openDb();
+  if (!db) throw new Error(dbAvailabilityError());
+  const active = await new Promise((resolve, reject) => {
+    let tx;
+    let rows = [];
+    try {
+      tx = db.transaction('epgMeta', 'readonly');
+      const req = tx.objectStore('epgMeta').getAll();
+      req.onsuccess = () => { rows = req.result || []; };
+    } catch (error) { reject(error); return; }
+    tx.oncomplete = () => {
+      const map = Object.create(null);
+      rows.forEach((row) => {
+        if (row && row.sourceId && row.generation) map[row.sourceId] = row.generation;
+      });
+      resolve(map);
+    };
+    tx.onerror = () => reject(tx.error || new Error('Could not inspect EPG generations.'));
+    tx.onabort = () => reject(tx.error || new Error('EPG generation inspection aborted.'));
+  });
+
+  for (const storeName of ['epg', 'epgChannels']) {
+    await new Promise((resolve, reject) => {
+      let tx;
+      try {
+        tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.openCursor();
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) return;
+          const row = cursor.value;
+          if (!row || !row.sourceId || active[row.sourceId] !== row.generation) cursor.delete();
+          cursor.continue();
+        };
+      } catch (error) { reject(error); return; }
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Could not compact EPG storage.'));
+      tx.onabort = () => reject(tx.error || new Error('EPG storage compaction aborted.'));
+    });
+  }
+}
+
+/**
  * Refreshes one EPG source.
  * Returns counts and the active generation; throws on download, parse or
  * storage errors without replacing the previously active generation.
@@ -228,6 +276,9 @@ export async function refreshEpgSource(sourceOrId) {
   if (!source || !source.id || !source.url) throw new Error('EPG source was not found.');
   if (source.enabled === false) throw new Error('This EPG source is disabled.');
 
+  // Reclaim orphaned data from interrupted/older imports before allocating
+  // another generation. Never delete any currently active source generation.
+  await compactEpgStorage();
   const previous = await getMeta('active:' + source.id);
   const generation = makeGeneration();
   const channels = [];
@@ -240,7 +291,7 @@ export async function refreshEpgSource(sourceOrId) {
   function accountRecord(record) {
     storedBytes += JSON.stringify(record).length * 2;
     if (storedBytes > MAX_STORED_BYTES) {
-      throw new Error('The EPG guide exceeds the 32 MB storage limit. Reduce the guide size or use a smaller EPG source.');
+      throw new Error('The EPG guide exceeds the 8 MB per-source safety limit. Reduce the guide size or use a smaller EPG source.');
     }
   }
 
