@@ -106,11 +106,30 @@ function parseLines(text) {
 
 function begin(sourceId, generation, cb) {
   if (!sourceId || !generation) { cb(storeError('EPG source and generation are required.', 'params')); return; }
-  var dir = stageDir(sourceId, generation);
-  mkdirp(path.join(dir, 'programmes'), function (err) {
-    if (err) { cb(err); return; }
-    fs.writeFile(path.join(dir, 'channels.jsonl'), '', 'utf8', function (writeErr) {
-      cb(writeErr || null);
+  var parent = sourceDir(sourceId);
+  mkdirp(parent, function (parentErr) {
+    if (parentErr) { cb(parentErr); return; }
+    fs.readdir(parent, function (readErr, names) {
+      if (readErr) { cb(readErr); return; }
+      var stale = names.filter(function (name) {
+        return name.indexOf('staging-') === 0 && name !== ('staging-' + key(generation));
+      });
+      var index = 0;
+      function cleanNext(error) {
+        if (error) { cb(error); return; }
+        if (index >= stale.length) {
+          var dir = stageDir(sourceId, generation);
+          mkdirp(path.join(dir, 'programmes'), function (mkdirErr) {
+            if (mkdirErr) { cb(mkdirErr); return; }
+            fs.writeFile(path.join(dir, 'channels.jsonl'), '', 'utf8', function (writeErr) {
+              cb(writeErr || null);
+            });
+          });
+          return;
+        }
+        removeTree(path.join(parent, stale[index++]), cleanNext);
+      }
+      cleanNext(null);
     });
   });
 }
