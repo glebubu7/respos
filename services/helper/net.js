@@ -336,6 +336,7 @@ function fetchEpg(url, opts, onChunk, cb) {
       finish(netError('timeout', 'The EPG download exceeded the 15 minute limit.'));
     }, 900000);
     var totalBytes = Number(res.headers['content-length']) || 0;
+    var networkBytes = 0;
     var buffer = '';
     var decoder = new StringDecoder('utf8');
 
@@ -371,7 +372,7 @@ function fetchEpg(url, opts, onChunk, cb) {
             if (!waiting && !finished) stream.resume();
           }
           try {
-            onChunk(chunk, resume, { loadedBytes: outputBytes, totalBytes: totalBytes });
+            onChunk(chunk, resume, { loadedBytes: networkBytes, totalBytes: totalBytes });
           } catch (e) {
             finish(e);
           }
@@ -471,6 +472,7 @@ function fetchEpg(url, opts, onChunk, cb) {
       prefix = [];
     }
 
+    source.on('data', function (data) { networkBytes += data.length; });
     source.on('data', inspectPrefix);
 
     source.on('end', function () {
