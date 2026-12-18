@@ -119,10 +119,9 @@ button:disabled{opacity:.5}
       var item = el('div', 'item');
       item.appendChild(el('div', '', source.name || 'Источник логотипов'));
       item.appendChild(el('div', 'small', source.url || ''));
-      if (!source.builtin) item.appendChild(button('Удалить', 'danger', function () {
+      item.appendChild(button('Удалить', 'danger', function () {
         if (confirm('Удалить источник логотипов «' + source.name + '»?')) send({ type: 'removeIconSource', id: source.id });
       }));
-      else item.appendChild(el('div', 'small', 'Встроенный источник — защищён от удаления'));
       iconSources.appendChild(item);
     });
 
