@@ -135,13 +135,21 @@ onSettingsChange((next, prev) => {
 // Start
 // ---------------------------------------------------------------------------
 
+let startupComplete = false;
+
 async function start() {
   document.body.classList.toggle('dev', __DEV__);
-  await applyLogoSettings();
-  await loadActive();
+  // Restore the saved playlist before doing non-essential cache maintenance.
+  // Logo-cache scanning must never delay the offline-first channel list.
+  const playlistReady = loadActive();
+  applyLogoSettings().catch((error) => {
+    console.warn('Could not initialise logo cache', error);
+  });
+  await playlistReady;
   // Show cached channel data first; guide refresh continues independently.
   refreshDueEpgSources().then(() => refreshCatalogEpgMatches()).catch(() => {});
   openSection('live');
+  startupComplete = true;
 
   if (!getSettings().noticeSeen) {
     await welcomeNotice();
@@ -166,7 +174,9 @@ start();
 // restarting the television or the app.
 let resumeRefresh = null;
 async function refreshAfterResume() {
-  if (document.visibilityState === 'hidden' || resumeRefresh) return;
+  // pageshow fires during the initial load on some webOS versions. Ignore it:
+  // start() already restores the catalog, and a second load here can race it.
+  if (!startupComplete || document.visibilityState === 'hidden' || resumeRefresh) return;
   resumeRefresh = (async () => {
     try {
       await loadActive();
