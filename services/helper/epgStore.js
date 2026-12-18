@@ -9,6 +9,19 @@ var path = require('path');
 
 var ROOT = '/media/internal/respos-epg';
 var sourceLocks = Object.create(null);
+var LOCK_TTL_MS = 5 * 60 * 1000;
+
+function lockOwner(sourceId, generation) {
+  var lock = sourceLocks[key(sourceId)];
+  if (!lock || lock.generation !== generation) return false;
+  lock.touchedAt = Date.now();
+  return true;
+}
+
+function releaseLock(sourceId, generation) {
+  var id = key(sourceId);
+  if (sourceLocks[id] && sourceLocks[id].generation === generation) delete sourceLocks[id];
+}
 
 function storeError(message, code) {
   var err = new Error(message);
@@ -108,16 +121,20 @@ function parseLines(text) {
 function begin(sourceId, generation, cb) {
   if (!sourceId || !generation) { cb(storeError('EPG source and generation are required.', 'params')); return; }
   var lockKey = key(sourceId);
-  if (sourceLocks[lockKey]) {
+  var currentLock = sourceLocks[lockKey];
+  if (currentLock && Date.now() - currentLock.touchedAt < LOCK_TTL_MS) {
     cb(storeError('An EPG update for this source is already running.', 'busy'));
     return;
   }
+  // Expired lock means the previous app-side import disappeared or stalled.
+  // New generations are isolated, so an expired one cannot publish over this one.
+  if (currentLock) delete sourceLocks[lockKey];
   // A source lock prevents a second refresh from deleting or overwriting the
   // first refresh's staging files. This can happen with manual + auto refresh.
-  sourceLocks[lockKey] = generation;
+  sourceLocks[lockKey] = { generation: generation, touchedAt: Date.now() };
   var parent = sourceDir(sourceId);
   function fail(err) {
-    if (sourceLocks[lockKey] === generation) delete sourceLocks[lockKey];
+    releaseLock(sourceId, generation);
     cb(err);
   }
   mkdirp(parent, function (parentErr) {
@@ -151,11 +168,16 @@ function begin(sourceId, generation, cb) {
 }
 
 function writeChannels(sourceId, generation, records, cb) {
+  if (!lockOwner(sourceId, generation)) { cb(storeError('This EPG import has expired. Start the update again.', 'expired')); return; }
   var dir = stageDir(sourceId, generation);
-  appendLines(path.join(dir, 'channels.jsonl'), records || [], cb);
+  appendLines(path.join(dir, 'channels.jsonl'), records || [], function (err) {
+    if (!err) lockOwner(sourceId, generation);
+    cb(err);
+  });
 }
 
 function writeProgrammes(sourceId, generation, records, cb) {
+  if (!lockOwner(sourceId, generation)) { cb(storeError('This EPG import has expired. Start the update again.', 'expired')); return; }
   var base = path.join(stageDir(sourceId, generation), 'programmes');
   var groups = Object.create(null);
   var ids = [];
@@ -168,7 +190,7 @@ function writeProgrammes(sourceId, generation, records, cb) {
   var index = 0;
   function next(err) {
     if (err) { cb(err); return; }
-    if (index >= ids.length) { cb(null); return; }
+    if (index >= ids.length) { lockOwner(sourceId, generation); cb(null); return; }
     var id = ids[index++];
     appendLines(path.join(base, id + '.jsonl'), groups[id], next);
   }
@@ -176,6 +198,7 @@ function writeProgrammes(sourceId, generation, records, cb) {
 }
 
 function commit(sourceId, generation, counts, cb) {
+  if (!lockOwner(sourceId, generation)) { cb(storeError('This EPG import has expired and cannot be activated.', 'expired')); return; }
   var source = sourceDir(sourceId);
   var stage = stageDir(sourceId, generation);
   var finalDir = generationDir(sourceId, generation);
@@ -188,19 +211,20 @@ function commit(sourceId, generation, counts, cb) {
     programmes: Number(counts.programmes) || 0
   };
   if (!manifest.channels || !manifest.programmes) {
+    releaseLock(sourceId, generation);
     cb(storeError('The EPG generation is empty and cannot be activated.', 'empty'));
     return;
   }
   getStatus(sourceId, function (oldErr, previous) {
-    if (oldErr) { cb(oldErr); return; }
+    if (oldErr) { releaseLock(sourceId, generation); cb(oldErr); return; }
     writeJsonAtomic(path.join(stage, 'manifest.json'), manifest, function (manifestErr) {
-      if (manifestErr) { cb(manifestErr); return; }
+      if (manifestErr) { releaseLock(sourceId, generation); cb(manifestErr); return; }
       fs.rename(stage, finalDir, function (renameErr) {
-        if (renameErr) { cb(renameErr); return; }
+        if (renameErr) { releaseLock(sourceId, generation); cb(renameErr); return; }
         writeJsonAtomic(path.join(source, 'active.json'), manifest, function (activeErr) {
           if (activeErr) {
             removeTree(finalDir, function () {
-              if (sourceLocks[key(sourceId)] === generation) delete sourceLocks[key(sourceId)];
+              releaseLock(sourceId, generation);
               cb(activeErr);
             });
             return;
