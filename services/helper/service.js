@@ -152,7 +152,7 @@ service.register('epgBegin', function (message) {
         if (err) { respondEpgError(message, err); return; }
         if (index >= names.length) {
           ensureDirectory(path.join(generationDir, 'programmes'), function (dirErr) {
-            if (dirErr) { respondEpgError(message, dirErr); return; }
+            if (dirErr) { delete activeEpgImports[importKey]; respondEpgError(message, dirErr); return; }
             fs.writeFile(path.join(generationDir, 'channels.jsonl'), '', 'utf8', function (writeErr) {
               if (writeErr) { respondEpgError(message, writeErr); return; }
               message.respond({ returnValue: true });
@@ -250,29 +250,112 @@ service.register('epgRemoveGeneration', function (message) {
 });
 
 /**
+ * Active-generation metadata lives beside the EPG files, not in IndexedDB.
+ * The pointer is replaced with rename(), so readers see either the old or
+ * the new complete generation, never a partially written metadata record.
+ */
+service.register('epgGetMeta', function (message) {
+  var p = message.payload || {};
+  var file;
+  try { file = path.join(epgSourceDir(p.sourceId), 'active.json'); }
+  catch (e) { respondEpgError(message, e); return; }
+  fs.readFile(file, 'utf8', function (err, text) {
+    if (err && err.code === 'ENOENT') {
+      message.respond({ returnValue: true, meta: null });
+      return;
+    }
+    if (err) { respondEpgError(message, err); return; }
+    try {
+      var meta = JSON.parse(text);
+      if (!meta || meta.sourceId !== p.sourceId || !meta.generation) {
+        throw new Error('Active EPG metadata is invalid.');
+      }
+      message.respond({ returnValue: true, meta: meta });
+    } catch (parseErr) {
+      respondEpgError(message, parseErr);
+    }
+  });
+});
+
+service.register('epgActivate', function (message) {
+  var p = message.payload || {};
+  var sourceDir, generationDir, metaFile, tempFile, meta;
+  try {
+    sourceDir = epgSourceDir(p.sourceId);
+    generationDir = epgGenerationDir(p.sourceId, p.generation);
+    metaFile = path.join(sourceDir, 'active.json');
+    tempFile = path.join(sourceDir, 'active.json.tmp');
+  } catch (e) { respondEpgError(message, e); return; }
+  if (!p.sourceId || !p.generation || !(Number(p.channels) > 0) || !(Number(p.programmes) > 0)) {
+    message.respond({ returnValue: false, errorCode: 'params', errorText: 'Validated EPG generation metadata is required.' });
+    return;
+  }
+  fs.stat(path.join(generationDir, 'channels.jsonl'), function (channelErr) {
+    if (channelErr) { respondEpgError(message, channelErr); return; }
+    fs.stat(path.join(generationDir, 'programmes'), function (programmeErr, stat) {
+      if (programmeErr || !stat || !stat.isDirectory()) {
+        respondEpgError(message, programmeErr || new Error('EPG programme directory is missing.'));
+        return;
+      }
+      meta = {
+        sourceId: p.sourceId,
+        generation: p.generation,
+        updatedAt: Date.now(),
+        channels: Number(p.channels),
+        programmes: Number(p.programmes),
+        storage: 'file'
+      };
+      fs.writeFile(tempFile, JSON.stringify(meta), 'utf8', function (writeErr) {
+        if (writeErr) { respondEpgError(message, writeErr); return; }
+        fs.rename(tempFile, metaFile, function (renameErr) {
+          if (renameErr) { respondEpgError(message, renameErr); return; }
+          message.respond({ returnValue: true, meta: meta });
+        });
+      });
+    });
+  });
+});
+
+service.register('epgRemoveSource', function (message) {
+  var p = message.payload || {};
+  var dir;
+  try { dir = epgSourceDir(p.sourceId); }
+  catch (e) { respondEpgError(message, e); return; }
+  removeTree(dir, function (err) {
+    if (err) { respondEpgError(message, err); return; }
+    message.respond({ returnValue: true });
+  });
+});
+
+/**
  * Server-side EPG import. The XML never crosses the Luna bus: the helper
  * downloads, decompresses, parses and writes the staging generation itself.
  * Only the final counters/status cross Luna.
  */
-var epgImportSequence = 0;
+var activeEpgImports = Object.create(null);
 service.register('epgImport', function (message) {
   var p = message.payload || {};
   if (!p.url || !p.sourceId || !p.generation) {
     message.respond({ returnValue: false, errorCode: 'params', errorText: 'EPG source, generation and URL are required.' });
     return;
   }
-  epgImportSequence += 1;
+  var importKey = String(p.sourceId);
+  if (activeEpgImports[importKey]) {
+    message.respond({ returnValue: false, errorCode: 'busy', errorText: 'An EPG import for this source is already running.' });
+    return;
+  }
+  activeEpgImports[importKey] = true;
   var generationDir;
   try { generationDir = epgGenerationDir(p.sourceId, p.generation); }
-  catch (e) { respondEpgError(message, e); return; }
+  catch (e) { delete activeEpgImports[importKey]; respondEpgError(message, e); return; }
   var sourceDir = epgSourceDir(p.sourceId);
   var keepDir = p.keepGeneration ? epgGenerationDir(p.sourceId, p.keepGeneration) : '';
   ensureDirectory(sourceDir, function (dirErr) {
     if (dirErr) { respondEpgError(message, dirErr); return; }
     ensureDirectory(path.join(generationDir, 'programmes'), function (genErr) {
-      if (genErr) { respondEpgError(message, genErr); return; }
+      if (genErr) { delete activeEpgImports[importKey]; respondEpgError(message, genErr); return; }
       fs.writeFile(path.join(generationDir, 'channels.jsonl'), '', 'utf8', function (initErr) {
-        if (initErr) { respondEpgError(message, initErr); return; }
+        if (initErr) { delete activeEpgImports[importKey]; respondEpgError(message, initErr); return; }
         var channelCount = 0;
         var programmeCount = 0;
         var bytesReceived = 0;
@@ -340,6 +423,7 @@ service.register('epgImport', function (message) {
           if (failed) return;
           failed = true;
           removeTree(generationDir, function () {
+            delete activeEpgImports[importKey];
             fail(message, err);
           });
         }
@@ -377,6 +461,7 @@ service.register('epgImport', function (message) {
           } catch (parseError) { cleanupAndFail(parseError); return; }
           flush(function (writeErr) {
             if (writeErr) { cleanupAndFail(writeErr); return; }
+            delete activeEpgImports[importKey];
             message.respond({
               returnValue: true, generation: p.generation,
               channels: channelCount, programmes: programmeCount,
