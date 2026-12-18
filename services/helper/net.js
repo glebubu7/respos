@@ -301,7 +301,7 @@ function fetchEpg(url, opts, onChunk, cb) {
     'Accept-Encoding': 'gzip, deflate',
   };
 
-  open(url, headers, 30000, function (err, res) {
+  open(url, headers, opts.timeoutMs || 120000, function (err, res) {
     if (err) {
       cb(err);
       return;
