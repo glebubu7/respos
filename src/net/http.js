@@ -9,6 +9,10 @@ import { hasLunaBus, lunaCall, lunaSubscribe } from './luna.js';
 
 /** Biggest playlist accepted, so a wrong URL can't exhaust the TV's RAM. */
 export const MAX_PLAYLIST_BYTES = 40 * 1024 * 1024;
+/** Maximum decompressed XMLTV size accepted from one EPG source. */
+export const MAX_EPG_BYTES = 64 * 1024 * 1024;
+/** Maximum compressed ZIP container size accepted for an EPG source. */
+export const MAX_EPG_ARCHIVE_BYTES = 32 * 1024 * 1024;
 /** Time allowed for a playlist download. */
 const PLAYLIST_TIMEOUT_MS = 90000;
 
@@ -142,12 +146,13 @@ export async function fetchEpg(url, onChunk) {
 
   const parts = onChunk ? null : [];
   let size = 0;
-  const maxChars = 80 * 1024 * 1024;
+  const maxChars = MAX_EPG_BYTES;
 
   try {
     await lunaSubscribe('fetchEpg', {
       url,
       maxBytes: maxChars,
+      maxArchiveBytes: MAX_EPG_ARCHIVE_BYTES,
       chunkChars: 128 * 1024,
     }, async (msg) => {
       if (typeof msg.chunk === 'string') {
