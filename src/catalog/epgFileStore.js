@@ -52,3 +52,27 @@ export async function removeEpgFileGeneration(sourceId, generation) {
   if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not remove old EPG files.');
   return true;
 }
+
+
+export async function getEpgFileMeta(sourceId) {
+  requireFileService();
+  const result = await lunaCall('epgGetMeta', { sourceId }, 30000);
+  if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not read EPG metadata.');
+  return result.meta || null;
+}
+
+export async function activateEpgFileGeneration(sourceId, generation, counts) {
+  requireFileService();
+  const result = await lunaCall('epgActivate', {
+    sourceId, generation, channels: counts.channels, programmes: counts.programmes
+  }, 60000);
+  if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not activate EPG data.');
+  return result.meta || true;
+}
+
+export async function removeEpgFileSource(sourceId) {
+  requireFileService();
+  const result = await lunaCall('epgRemoveSource', { sourceId }, 60000);
+  if (!result || result.returnValue !== true) throw new Error(result && result.errorText || 'Could not remove EPG source files.');
+  return true;
+}
