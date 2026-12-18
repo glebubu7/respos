@@ -57,7 +57,7 @@ service.register('fetchEpg', function (message) {
   var transferId = String(Date.now()) + '-' + String(epgTransferSequence);
   var seq = 0;
 
-  net.fetchEpg(p.url, { maxBytes: p.maxBytes, chunkChars: p.chunkChars }, function (chunk, resume) {
+  net.fetchEpg(p.url, { maxBytes: p.maxBytes, maxArchiveBytes: p.maxArchiveBytes, chunkChars: p.chunkChars }, function (chunk, resume) {
     seq += 1;
     var key = transferId + ':' + seq;
     var timer = setTimeout(function () {
