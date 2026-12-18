@@ -3,11 +3,12 @@
  * the options menu (OK held) and the channel details dialog.
  */
 import { h } from '../util/dom.js';
+import { bindLogo } from '../cache/logoCache.js';
 import { catalog } from '../catalog/catalog.js';
 import { isFavourite, toggleFavourite } from '../userdata.js';
 import { chooseOption, openModal, toast } from './overlay.js';
 import { openItem } from './navigate.js';
-import { qualityLabel } from './channelGrid.js';
+import { initials, qualityLabel } from './channelGrid.js';
 
 /** Id of the source the channels on screen belong to. */
 function sourceId() {
@@ -70,8 +71,13 @@ export function showChannelInfo(ch) {
   if (ch.p) notes.push('Listed as not 24/7: it may be off air at times.');
   if (ch.$h) notes.push('Its streams ask for request headers the TV’s player can’t send, so it may not play.');
   let close = null;
+  const logo = h('img', { class: 'tile-logo', alt: '' });
+  const logoBox = h('div', { class: 'tile-plate channel-info-logo' }, [
+    h('span', { class: 'tile-initials' }, initials(ch.n)), logo,
+  ]);
+  bindLogo(logo, ch.l);
   const panel = h('div', { class: 'dialog-panel info-panel' }, [
-    h('h2', { class: 'dialog-title' }, ch.n),
+    h('div', { class: 'channel-info-heading' }, [logoBox, h('h2', { class: 'dialog-title' }, ch.n)]),
     h('dl', { class: 'info-list' }, rows.map((r) => [h('dt', null, r[0]), h('dd', null, r[1])])),
     h('div', { class: 'info-streams' }, ch.s.map((s, i) => h('p', null, describeStream(s, i)))),
     notes.length ? h('div', { class: 'info-notes' }, notes.map((n) => h('p', null, n))) : null,
