@@ -474,7 +474,7 @@ export class SettingsScreen extends Screen {
       this.render();
     }, 'Из epg2.xml берутся только названия каналов и ссылки на логотипы. Телепрограмма не загружается в базу.'));
     items.push(this.row('iconsSources', 'Источники логотипов', String(listIconSources().length), () => this.manageIconSources(),
-      'Добавляй и удаляй ссылки на XMLTV-списки, из которых берутся только логотипы каналов')));
+      'Добавляй и удаляй ссылки на XMLTV-списки, из которых берутся только логотипы каналов'));
 
     section('Скрытие каналов');
     items.push(this.toggle('hideGeo', 'Каналы с региональными ограничениями', 'Доступны только в отдельных странах'));
