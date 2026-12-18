@@ -149,7 +149,7 @@ export class SettingsScreen extends Screen {
           : size + ' загружено · ' + rate;
       } else if (progress.stage === 'storage' || progress.stage === 'complete') {
         row.track.classList.remove('indeterminate');
-        if (progress.stage === 'complete') row.fill.style.width = '100%';
+        row.fill.style.width = '100%';
         row.details.textContent = progress.stage === 'complete'
           ? 'Загрузка и сохранение завершены.'
           : 'Сохранение порциями, интерфейс доступен.';
