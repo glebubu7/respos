@@ -403,7 +403,6 @@ export class SettingsScreen extends Screen {
     } else if (selected) {
       const source = sources.find((item) => item.id === selected);
       if (!source) return;
-      if (source.builtin) { toast('Встроенный источник EPG.ONE нельзя удалить'); return; }
       const ok = await confirmDialog({ title: 'Удалить источник логотипов?', message: source.name + '\n' + source.url, confirm: 'Удалить', cancel: 'Отмена', safe: true });
       if (!ok) return;
       try {
