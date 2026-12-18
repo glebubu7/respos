@@ -201,6 +201,18 @@ test('extracts a deflated XMLTV file from a ZIP archive without relying on its U
   });
 });
 
+test('rejects ZIP archives above the compressed archive size limit', async () => {
+  const xml = '<tv><channel id="bounded"/></tv>';
+  const archive = makeZip('guide.xml', xml, 8);
+  await withServer((req, res) => res.end(archive), async (url) => {
+    await assert.rejects(download(url, { maxArchiveBytes: 8 }), (error) => {
+      assert.equal(error.code, 'too-big');
+      assert.match(error.message, /32 MB limit/);
+      return true;
+    });
+  });
+});
+
 test('extracts stored XMLTV entries from ZIP archives', async () => {
   const xml = '<tv><channel id="stored"/></tv>';
   const archive = makeZip('guide.xml', xml, 0);
