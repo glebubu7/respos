@@ -346,7 +346,6 @@ export class SettingsScreen extends Screen {
     const publish = () => lunaCall('publishSetupState', {
       sources: listSources(),
       active: activeSource() ? activeSource().id : '',
-      epgSources: listEpgSources(),
     }, 10000);
 
     const applyAction = async (action) => {
@@ -370,16 +369,6 @@ export class SettingsScreen extends Screen {
       } else if (action.type === 'setActivePlaylist') {
         setActiveSource(action.id);
         await reloadActive();
-      } else if (action.type === 'addEpg') {
-        const source = addEpgSource(action.name, action.url);
-        await refreshEpgSource(source.id);
-        await refreshCatalogEpgMatches();
-      } else if (action.type === 'toggleEpg') {
-        setEpgSourceEnabled(action.id, action.enabled);
-      } else if (action.type === 'removeEpg') {
-        removeEpgSource(action.id);
-        await removeEpgSourceData(action.id);
-        await refreshCatalogEpgMatches();
       } else {
         throw new Error('Неизвестная операция.');
       }

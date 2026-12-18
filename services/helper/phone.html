@@ -46,18 +46,6 @@ button:disabled{opacity:.5}
     <h2>Плейлисты на телевизоре</h2>
     <div id="playlists"><p class="empty">Загрузка…</p></div>
   </div>
-  <div class="card">
-    <h2>Добавить телепрограмму EPG (XMLTV)</h2>
-    <form id="epgForm">
-      <label for="epgName">Название</label><input id="epgName" maxlength="80" placeholder="Например, Основная программа">
-      <label for="epgUrl">URL XMLTV / XMLTV.GZ</label><input id="epgUrl" type="url" required placeholder="https://example.com/epg.xml.gz">
-      <button type="submit">Добавить EPG</button>
-    </form>
-  </div>
-  <div class="card">
-    <h2>Источники EPG</h2>
-    <div id="epgs"><p class="empty">Загрузка…</p></div>
-  </div>
   <div class="status" id="status" role="status" aria-live="polite"></div>
   <p class="small">Изменения передаются приложению Respos на телевизоре. После подключения можно закрыть эту страницу и вернуться к ней позже по сохранённой ссылке, пока доступ не сброшен на телевизоре.</p>
 </main>
@@ -66,7 +54,7 @@ button:disabled{opacity:.5}
   'use strict';
   var match = location.search.match(/[?&]token=([^&]+)/);
   var token = match ? decodeURIComponent(match[1]) : '';
-  var state = { sources: [], epgSources: [] };
+  var state = { sources: [] };
   var statusEl = document.getElementById('status');
   var busy = false;
 
@@ -114,9 +102,7 @@ button:disabled{opacity:.5}
 
   function render() {
     var playlists = document.getElementById('playlists');
-    var epgs = document.getElementById('epgs');
     playlists.innerHTML = '';
-    epgs.innerHTML = '';
 
     if (!state.sources.length) playlists.appendChild(el('p', 'empty', 'Плейлистов пока нет.'));
     state.sources.forEach(function (source) {
@@ -149,21 +135,6 @@ button:disabled{opacity:.5}
       playlists.appendChild(item);
     });
 
-    if (!state.epgSources.length) epgs.appendChild(el('p', 'empty', 'Источников EPG пока нет.'));
-    state.epgSources.forEach(function (source) {
-      var item = el('div', 'item');
-      item.appendChild(el('div', '', source.name || 'EPG'));
-      item.appendChild(el('div', 'small', source.url || ''));
-      var actions = el('div', 'row');
-      actions.appendChild(button(source.enabled === false ? 'Включить' : 'Отключить', 'secondary', function () {
-        send({ type: 'toggleEpg', id: source.id, enabled: source.enabled === false });
-      }));
-      actions.appendChild(button('Удалить', 'danger', function () {
-        if (confirm('Удалить источник EPG «' + source.name + '»?')) send({ type: 'removeEpg', id: source.id });
-      }));
-      item.appendChild(actions);
-      epgs.appendChild(item);
-    });
   }
 
   function refresh() {
@@ -187,16 +158,6 @@ button:disabled{opacity:.5}
     send({ type: 'addPlaylist', name: name, url: address });
     document.getElementById('playlistUrl').value = '';
     document.getElementById('playlistName').value = '';
-  });
-
-  document.getElementById('epgForm').addEventListener('submit', function (event) {
-    event.preventDefault();
-    var name = document.getElementById('epgName').value.trim();
-    var address = document.getElementById('epgUrl').value.trim();
-    if (!address) return;
-    send({ type: 'addEpg', name: name, url: address });
-    document.getElementById('epgUrl').value = '';
-    document.getElementById('epgName').value = '';
   });
 
   function poll() {
