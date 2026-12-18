@@ -7,7 +7,7 @@ const DEFAULTS = [{ id: 'epg-one', name: 'EPG.ONE', url: 'http://epg.one/epg2.xm
 function load() {
   try {
     const value = JSON.parse(window.localStorage.getItem(KEY) || 'null');
-    if (Array.isArray(value) && value.length) return value;
+    if (Array.isArray(value)) return value;
   } catch (_) {}
   return DEFAULTS.slice();
 }
@@ -30,6 +30,5 @@ export function addIconSource(name, url) {
 export function removeIconSource(id) {
   const item = sources.find((source) => source.id === id);
   if (!item) return false;
-  if (item.builtin) throw new Error('Встроенный источник нельзя удалить. Добавь свой источник и отключи встроенный в настройках.');
   sources = sources.filter((source) => source.id !== id); save(); return true;
 }
