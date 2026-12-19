@@ -421,9 +421,17 @@ export class SettingsScreen extends Screen {
     const s = getSettings();
     const logos = logoStats();
     const items = [];
-    const section = (title) => items.push(h('h2', { class: 'settings-section' }, title));
+    const section = (title) => {
+      if (title === 'Настройка с телефона') {
+        items.push(h('div', { class: 'phone-setup-section' }, [
+          h('h2', { class: 'settings-section' }, title),
+          this.phoneSetupQr,
+        ]));
+      } else {
+        items.push(h('h2', { class: 'settings-section' }, title));
+      }
+    };
 
-    items.push(this.phoneSetupQr);
     section('Настройка с телефона');
     items.push(this.row('phoneSetup', 'Обновить QR-код управления', 'Обновить', () => this.openPhoneSetup(),
       'QR-код остаётся видимым в начале настроек'));
