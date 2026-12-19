@@ -26,6 +26,7 @@
  * No DOM dependencies, so it can be unit-tested in Node.
  */
 import { COUNTRIES } from '../data/countries.js';
+import { COUNTRY_GROUPS } from '../data/countryGroups.js';
 
 /** Protocols the webOS media pipeline can open from a web app. */
 const PLAYABLE = /^https?:\/\//i;
@@ -98,6 +99,32 @@ function countryNames(values) {
   return values.map((v) => (v.length === 2 && COUNTRIES[v.toLowerCase()]) || v);
 }
 
+/** Stable key for matching country labels across languages and punctuation. */
+function countryGroupKey(value) {
+  return fold(value).replace(/[^a-z0-9а-яё]+/g, ' ').trim();
+}
+
+/**
+ * Translates known country names in playlist group-title values to Russian.
+ * Unknown/non-country categories are preserved exactly as supplied.
+ */
+function countryGroupNames(values) {
+  const out = [];
+  const seenCountries = new Set();
+  for (const value of splitList(values)) {
+    const translated = COUNTRY_GROUPS[countryGroupKey(value)];
+    if (translated) {
+      if (!seenCountries.has(translated)) {
+        seenCountries.add(translated);
+        out.push(translated);
+      }
+    } else if (out.indexOf(value) < 0) {
+      out.push(value);
+    }
+  }
+  return out;
+}
+
 /**
  * The channel part of a "Name.cc@Feed" style id: "CNN.us@SD" → "CNN.us".
  * @param {string} id
@@ -158,7 +185,7 @@ export function buildChannels(entries, opts) {
         t: base || '',
         n: info.name,
         l: a['tvg-logo'] || a.logo || '',
-        c: splitList(a['group-title']),
+        c: countryGroupNames(a['group-title']),
         co: countryNames(co),
         la: splitList(a['tvg-language']),
         s: [],
@@ -172,7 +199,7 @@ export function buildChannels(entries, opts) {
       // Prefer the shortest clean name ("1+1 International" over "… HD").
       if (info.name && info.name.length < ch.n.length) ch.n = info.name;
       if (!ch.l && a['tvg-logo']) ch.l = a['tvg-logo'];
-      for (const c of splitList(a['group-title'])) if (ch.c.indexOf(c) < 0) ch.c.push(c);
+      for (const c of countryGroupNames(a['group-title'])) if (ch.c.indexOf(c) < 0) ch.c.push(c);
     }
     if (languages && languages[e.url]) {
       for (const l of languages[e.url]) if (ch.la.indexOf(l) < 0) ch.la.push(l);

@@ -121,6 +121,30 @@ test('language enrichment, filters and facets', () => {
   assert.deepEqual(f.qualities.map((q) => q[0]), ['sd', 'fhd']);
 });
 
+test('country group aliases are translated to Russian and merged', () => {
+  const playlist = `#EXTM3U
+#EXTINF:-1 group-title="Germany",German channel
+https://example.com/de-1.m3u8
+#EXTINF:-1 group-title="GERMANY",German channel 2
+https://example.com/de-2.m3u8
+#EXTINF:-1 group-title="Deutschland",German channel 3
+https://example.com/de-3.m3u8
+#EXTINF:-1 group-title="France;News",French channel
+https://example.com/fr.m3u8
+#EXTINF:-1 group-title="NEWS",News channel
+https://example.com/news.m3u8
+`;
+  const channels = buildChannels(parseM3U(playlist).entries).channels;
+  assert.deepEqual(channels[0].c, ['Германия']);
+  assert.deepEqual(channels[1].c, ['Германия']);
+  assert.deepEqual(channels[2].c, ['Германия']);
+  assert.deepEqual(channels[3].c, ['Франция', 'News']);
+  assert.deepEqual(channels[4].c, ['NEWS'], 'non-country categories retain original spelling');
+  const f = facets(prepare(channels));
+  assert.equal(f.categories.filter(([name]) => name === 'Германия').length, 1);
+  assert.equal(f.categories.find(([name]) => name === 'Германия')[1], 3);
+});
+
 test('language companion address', () => {
   assert.equal(languageCompanionUrl('https://example.com/lists/index.m3u'), 'https://example.com/lists/index.language.m3u');
   assert.equal(languageCompanionUrl('https://example.com/lists/index.m3u8?x=1'), 'https://example.com/lists/index.language.m3u');
