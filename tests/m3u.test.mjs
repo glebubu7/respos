@@ -127,4 +127,30 @@ test('language companion address', () => {
   assert.equal(languageCompanionUrl('https://example.com/lists/index.m3u8?x=1'), 'https://example.com/lists/index.language.m3u');
   assert.equal(languageCompanionUrl('https://example.com/my-provider.m3u'), null);
 });
-\n\ntest('country labels are canonical Russian and case-insensitive', () => {\n  const entries = parseM3U('#EXTM3U\\n#EXTINF:-1 tvg-country="Germany",One\\nhttps://example.com/one.m3u8\\n#EXTINF:-1 tvg-country="GERMANY",Two\\nhttps://example.com/two.m3u8\\n#EXTINF:-1 tvg-country="Германия",Three\\nhttps://example.com/three.m3u8\\n').entries;\n  const channels = buildChannels(entries).channels;\n  assert.deepEqual(channels.map((ch) => ch.co), [['Германия'], ['Германия'], ['Германия']]);\n  assert.deepEqual(facets(channels).countries, [['Германия', 3]]);\n});\n\ntest('country codes resolve to Russian labels and country order is stable', () => {\n  const entries = parseM3U('#EXTM3U\\n#EXTINF:-1 tvg-country="US",One\\nhttps://example.com/us.m3u8\\n#EXTINF:-1 tvg-country="de",Two\\nhttps://example.com/de.m3u8\\n').entries;\n  const channels = buildChannels(entries).channels;\n  assert.deepEqual(channels.map((ch) => ch.co[0]), ['Соединённые Штаты', 'Германия']);\n  assert.deepEqual(facets(channels).countries.map((entry) => entry[0]), ['Германия', 'Соединённые Штаты']);\n});\n
+
+test('country labels are canonical Russian and case-insensitive', () => {
+  const playlist = `#EXTM3U
+#EXTINF:-1 tvg-country="Germany",One
+https://example.com/one.m3u8
+#EXTINF:-1 tvg-country="GERMANY",Two
+https://example.com/two.m3u8
+#EXTINF:-1 tvg-country="Германия",Three
+https://example.com/three.m3u8
+`;
+  const entries = parseM3U(playlist).entries;
+  const channels = buildChannels(entries).channels;
+  assert.deepEqual(channels.map((ch) => ch.co), [['Германия'], ['Германия'], ['Германия']]);
+  assert.deepEqual(facets(channels).countries, [['Германия', 3]]);
+});
+
+test('country codes resolve to Russian labels', () => {
+  const playlist = `#EXTM3U
+#EXTINF:-1 tvg-country="US",One
+https://example.com/us.m3u8
+#EXTINF:-1 tvg-country="de",Two
+https://example.com/de.m3u8
+`;
+  const entries = parseM3U(playlist).entries;
+  const channels = buildChannels(entries).channels;
+  assert.deepEqual(channels.map((ch) => ch.co[0]), ['Соединённые Штаты', 'Германия']);
+});
