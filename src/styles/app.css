@@ -1576,18 +1576,20 @@ body.no-sidebar .content {
 .phone-setup-inline {
   display: flex;
   align-items: center;
-  gap: .8rem;
+  gap: 1rem;
   flex-shrink: 0;
-  max-width: 24rem;
-  padding: .45rem .65rem;
+  width: fit-content;
+  max-width: 34rem;
+  margin: 0 0 1rem .25rem;
+  padding: .65rem .8rem;
   border: 1px solid var(--line);
   border-radius: .75rem;
   background: var(--surface);
 }
 .phone-setup-inline-qr {
   display: block;
-  width: 5.4rem;
-  height: 5.4rem;
+  width: 8rem;
+  height: 8rem;
   padding: .2rem;
   background: #fff;
   border-radius: .3rem;
