@@ -996,6 +996,26 @@ body.no-sidebar .content {
   margin-top: 0.4rem;
   color: var(--muted);
 }
+.tune-progress {
+  width: 22rem;
+  max-width: 70vw;
+  height: .45rem;
+  margin: 1.2rem auto 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgba(255,255,255,.16);
+}
+.tune-progress-value {
+  width: 34%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--signal);
+  animation: tune-progress-slide 1.4s ease-in-out infinite;
+}
+@keyframes tune-progress-slide {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(320%); }
+}
 
 .spinner {
   width: 3rem;
