@@ -974,13 +974,21 @@ body.no-sidebar .content {
   display: none;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(ellipse at center, #1a1d22, #000 70%);
+  background: transparent;
+  pointer-events: none;
 }
 .tune-overlay.visible {
   display: flex;
 }
-.tune-card {
+.tune-overlay.has-frozen-frame {
+  background-color: #000;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+ .tune-card {
   text-align: center;
+  background: transparent;
 }
 .tune-logo {
   width: 20rem;
@@ -1017,6 +1025,10 @@ body.no-sidebar .content {
   to { transform: translateX(320%); }
 }
 
+ .tune-card .spinner {
+  width: 4rem;
+  height: 4rem;
+}
 .spinner {
   width: 3rem;
   height: 3rem;
