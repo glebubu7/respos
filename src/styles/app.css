@@ -1615,3 +1615,75 @@ body.no-sidebar .content {
 .phone-setup-inline-copy span { color: var(--muted); }
 .phone-setup-inline-url { overflow-wrap: anywhere; }
 .phone-setup-inline-status { color: var(--muted); font-size: .8rem; }
+
+
+/* Settings: keep the full settings list on the left and phone QR on the right. */
+.settings-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  gap: 2rem;
+}
+.settings-layout .settings-list {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0.5rem 0.5rem 4rem;
+}
+.phone-setup-aside {
+  display: flex;
+  flex: 0 0 30rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  align-self: flex-start;
+  margin: 1rem 0 0 0;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  text-align: center;
+}
+.phone-setup-aside-title {
+  margin-bottom: 0.65rem;
+  font-family: var(--display);
+  font-size: 1.8rem;
+  line-height: 1.2;
+}
+.phone-setup-aside-hint {
+  max-width: 27rem;
+  margin-bottom: 1rem;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+.phone-setup-aside .phone-setup-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.phone-setup-aside .phone-setup-inline-qr {
+  width: 16rem;
+  height: 16rem;
+  margin: 0.5rem auto 1rem;
+}
+.phone-setup-aside .phone-setup-inline-copy {
+  align-items: center;
+  max-width: 25rem;
+  font-size: 1rem;
+  text-align: center;
+}
+.phone-setup-aside .phone-setup-inline-copy span {
+  line-height: 1.35;
+}
+.phone-setup-aside .phone-setup-inline-status {
+  margin-top: 0.75rem;
+  text-align: center;
+}
