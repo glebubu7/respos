@@ -9,7 +9,8 @@ import { ChannelGrid } from '../ui/channelGrid.js';
 import { focus, focusFirst } from '../nav/focus.js';
 import { colorOf } from '../util/keys.js';
 import { applyFilter } from '../catalog/model.js';
-import { catalog, onCatalogChange, refresh } from '../catalog/catalog.js';
+import { catalog, notifyCatalogChange, onCatalogChange, refresh } from '../catalog/catalog.js';
+import { refreshChannelIcons } from '../catalog/channelIcons.js';
 import { getSettings, onSettingsChange } from '../settings.js';
 import {
   clearRecent, failedKeys, favouritesOf, onUserDataChange, recentOf,
@@ -127,7 +128,7 @@ export class ChannelsScreen extends Screen {
       t.appendChild(h('div', {
         class: 'button ghost focusable',
         onSelect: () => this.refreshNow(),
-      }, [icon('refresh'), 'Обновить список']));
+      }, [icon('refresh'), 'Обновить плейлист и иконки']));
     } else if (this.mode === 'recent') {
       t.appendChild(h('div', {
         class: 'button ghost focusable',
@@ -288,7 +289,9 @@ export class ChannelsScreen extends Screen {
     if (!catalog.source) return;
     try {
       const r = await refresh(catalog.source.id);
-      toast(`Channel list updated: ${countText(r.count)}${r.truncated ? ' (list was too long; the rest was left out)' : ''}`);
+      const icons = await refreshChannelIcons(catalog.channels, true);
+      notifyCatalogChange();
+      toast(`Плейлист обновлён: ${countText(r.count)}; иконки обновлены: ${icons.channels}`);
     } catch (e) {
       toast(`Couldn’t update the list: ${e.message}`, 'error');
     }
