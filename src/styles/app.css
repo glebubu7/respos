@@ -1573,6 +1573,16 @@ body.no-sidebar .content {
 
 /* Persistent QR access in the settings header (not a modal). */
 .settings-header { align-items: center; }
+.phone-setup-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 16.5rem;
+  margin: 1rem 0 .75rem;
+}
+.phone-setup-section .settings-section {
+  margin: 0 1rem 0 1rem;
+}
 .phone-setup-inline {
   display: flex;
   align-items: center;
@@ -1580,7 +1590,7 @@ body.no-sidebar .content {
   flex-shrink: 0;
   width: fit-content;
   max-width: 34rem;
-  margin: 0 0 1rem .25rem;
+  margin: 0 .5rem 0 1rem;
   padding: .65rem .8rem;
   border: 1px solid var(--line);
   border-radius: .75rem;
@@ -1588,8 +1598,8 @@ body.no-sidebar .content {
 }
 .phone-setup-inline-qr {
   display: block;
-  width: 8rem;
-  height: 8rem;
+  width: 16rem;
+  height: 16rem;
   padding: .2rem;
   background: #fff;
   border-radius: .3rem;
