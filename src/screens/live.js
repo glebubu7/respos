@@ -25,8 +25,6 @@ import { openSection } from '../ui/navigate.js';
 const liveFilter = {
   category: '', country: '', language: '', quality: '',
 };
-/** Most categories shown as chips; the rest are in the Filters panel. */
-const MAX_CHIPS = 14;
 
 const TITLES = { live: 'Телеканалы', favourites: 'Избранное', recent: 'Недавно просмотренные' };
 
@@ -255,7 +253,7 @@ export class ChannelsScreen extends Screen {
 
   /** Category chips: "All" plus the most common categories. */
   buildChips() {
-    const cats = catalog.facets.categories.slice(0, MAX_CHIPS).map((c) => c[0]);
+    const cats = catalog.facets.categories.map((c) => c[0]);
     // Keep a category picked in the Filters panel visible as a chip too.
     if (liveFilter.category && cats.indexOf(liveFilter.category) < 0) cats.unshift(liveFilter.category);
     const values = [''].concat(cats);
