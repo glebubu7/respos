@@ -83,6 +83,22 @@ export function cleanName(raw) {
 }
 
 /** Splits "a;b" / "a,b" lists, trimming and dropping empty / "Undefined". */
+/**
+ * Normalizes provider group labels. Some IPTV playlists encode a country as
+ * "Russian name | English/native name" in #EXTGRP. Keep the left-hand label
+ * as the canonical display name; ordinary groups remain unchanged.
+ * @param {string} value
+ */
+function groupNames(value) {
+  if (!value) return [];
+  const out = [];
+  for (const part of value.split(/[;,]/)) {
+    const label = part.split('|')[0].trim().replace(/\\s+/g, ' ');
+    if (label && label.toLowerCase() !== 'undefined' && out.indexOf(label) < 0) out.push(label);
+  }
+  return out;
+}
+
 function splitList(value) {
   if (!value) return [];
   const out = [];
@@ -168,7 +184,7 @@ export function buildChannels(entries, opts) {
         t: base || '',
         n: info.name,
         l: a['tvg-logo'] || a.logo || '',
-        c: splitList(a['group-title']),
+        c: groupNames(a['group-title']),
         co: countryNames(co),
         la: splitList(a['tvg-language']),
         s: [],
@@ -182,7 +198,7 @@ export function buildChannels(entries, opts) {
       // Prefer the shortest clean name ("1+1 International" over "… HD").
       if (info.name && info.name.length < ch.n.length) ch.n = info.name;
       if (!ch.l && a['tvg-logo']) ch.l = a['tvg-logo'];
-      for (const c of splitList(a['group-title'])) if (ch.c.indexOf(c) < 0) ch.c.push(c);
+      for (const c of groupNames(a['group-title'])) if (ch.c.indexOf(c) < 0) ch.c.push(c);
     }
     if (languages && languages[e.url]) {
       for (const l of languages[e.url]) if (ch.la.indexOf(l) < 0) ch.la.push(l);
