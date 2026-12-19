@@ -40,9 +40,15 @@ export class SettingsScreen extends Screen {
     this.section = 'settings';
     this.el.className = 'screen list-screen no-scroll';
     this.listEl = h('div', { class: 'settings-list scroll-y nav-group' });
+    this.settingsLayout = h('div', { class: 'settings-layout' }, [this.listEl]);
     this.epgProgressState = null;
     this.phoneSetupStatus = h('span', { class: 'phone-setup-inline-status' }, 'Подключение…');
     this.phoneSetupQr = h('div', { class: 'phone-setup-inline' }, [this.phoneSetupStatus]);
+    this.phoneSetupAside = h('aside', { class: 'phone-setup-aside' }, [
+      h('h2', { class: 'phone-setup-aside-title' }, 'Управление с телефона'),
+      h('p', { class: 'phone-setup-aside-hint' }, 'Отсканируйте QR-код телефоном, чтобы управлять Respos и настраивать источники.'),
+      this.phoneSetupQr,
+    ]);
     onEpgProgress((sourceId, progress) => {
       this.epgProgressState = progress;
       if (this.section === 'settings') this.render();
@@ -50,7 +56,8 @@ export class SettingsScreen extends Screen {
     this.el.appendChild(h('header', { class: 'page-header settings-header' }, [
       h('div', { class: 'page-heading' }, [h('h1', { class: 'page-title' }, 'Настройки')]),
     ]));
-    this.el.appendChild(this.listEl);
+    this.el.appendChild(this.settingsLayout);
+    this.settingsLayout.appendChild(this.phoneSetupAside);
   }
 
   mount() {
@@ -313,9 +320,8 @@ export class SettingsScreen extends Screen {
       this.phoneSetupQr.innerHTML = '';
       this.phoneSetupQr.appendChild(image);
       this.phoneSetupQr.appendChild(h('div', { class: 'phone-setup-inline-copy' }, [
-        h('strong', {}, 'Управление с телефона'),
-        h('span', {}, 'Сканируй QR в одной Wi-Fi сети'),
-        h('span', { class: 'phone-setup-inline-url' }, ip + ':' + started.port),
+        h('strong', {}, 'Откройте камеру телефона'),
+        h('span', {}, 'Подключите телефон к той же сети Wi-Fi и отсканируйте QR-код.'),
       ]));
       const publish = () => lunaCall('publishSetupState', {
         sources: listSources(),
@@ -422,40 +428,8 @@ export class SettingsScreen extends Screen {
     const logos = logoStats();
     const items = [];
     const section = (title) => {
-      if (title === 'Настройка с телефона') {
-        items.push(h('div', { class: 'phone-setup-section' }, [
-          h('h2', { class: 'settings-section' }, title),
-          this.phoneSetupQr,
-        ]));
-      } else {
-        items.push(h('h2', { class: 'settings-section' }, title));
-      }
+      items.push(h('h2', { class: 'settings-section' }, title));
     };
-
-    section('Настройка с телефона');
-    items.push(this.row('phoneSetup', 'Обновить QR-код управления', 'Обновить', () => this.openPhoneSetup(),
-      'QR-код остаётся видимым в начале настроек'));
-    items.push(this.row('phoneSetupReset', 'Сбросить подключение телефона', 'Отозвать доступ', async () => {
-      const ok = await confirmDialog({
-        title: 'Сбросить подключение телефона?',
-        message: 'Текущий QR-код и сохранённый доступ перестанут работать. Для нового подключения потребуется снова открыть QR-код на телевизоре.',
-        confirm: 'Сбросить',
-        cancel: 'Отмена',
-        safe: true,
-      });
-      if (!ok) return;
-      try {
-        await lunaCall('stopSetupServer', {}, 5000);
-        if (this.phoneSetupPollTimer) {
-          clearInterval(this.phoneSetupPollTimer);
-          this.phoneSetupPollTimer = null;
-        }
-        toast('Доступ телефона отозван');
-      } catch (error) {
-        toast('Не удалось сбросить подключение: ' + (error.message || error), 'error');
-      }
-      this.render();
-    }, 'Отключить ранее подключённые телефоны и создать новый QR-код при следующем запуске'));
 
     section('Список каналов');
     items.push(this.picker('refresh', 'Обновлять список', Object.keys(REFRESH_POLICIES).map((k) => ({ label: REFRESH_POLICIES[k].label, value: k }))));
