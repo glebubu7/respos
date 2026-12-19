@@ -154,3 +154,27 @@ https://example.com/de.m3u8
   const channels = buildChannels(entries).channels;
   assert.deepEqual(channels.map((ch) => ch.co[0]), ['Соединенные Штаты', 'Германия']);
 });
+
+test('multilingual country aliases collapse to one Russian filter value', () => {
+  const playlist = `#EXTM3U
+#EXTINF:-1 tvg-country="Australia",One
+https://example.com/australia-en.m3u8
+#EXTINF:-1 tvg-country="Австралия",Two
+https://example.com/australia-ru.m3u8
+#EXTINF:-1 tvg-country="Հայաստան",Three
+https://example.com/armenia-hy.m3u8
+#EXTINF:-1 tvg-country="Армения",Four
+https://example.com/armenia-ru.m3u8
+#EXTINF:-1 tvg-country="Azərbaycan",Five
+https://example.com/azerbaijan-az.m3u8
+#EXTINF:-1 tvg-country="Азербайджан",Six
+https://example.com/azerbaijan-ru.m3u8
+`;
+  const channels = buildChannels(parseM3U(playlist).entries).channels;
+  assert.deepEqual(channels.map((ch) => ch.co[0]), [
+    'Австралия', 'Австралия', 'Армения', 'Армения', 'Азербайджан', 'Азербайджан',
+  ]);
+  assert.deepEqual(facets(channels).countries, [
+    ['Азербайджан', 2], ['Армения', 2], ['Австралия', 2],
+  ]);
+});
