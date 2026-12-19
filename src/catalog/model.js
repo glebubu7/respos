@@ -25,7 +25,7 @@
  *
  * No DOM dependencies, so it can be unit-tested in Node.
  */
-import { COUNTRIES } from '../data/countries.js';
+import { COUNTRIES, COUNTRY_NAMES_RU } from '../data/countries.js';
 
 /** Protocols the webOS media pipeline can open from a web app. */
 const PLAYABLE = /^https?:\/\//i;
@@ -93,9 +93,19 @@ function splitList(value) {
   return out;
 }
 
-/** Turns country codes into names ("us" → "United States"); names are kept. */
+/** Converts country codes and country names to one canonical Russian label. */
 function countryNames(values) {
-  return values.map((v) => (v.length === 2 && COUNTRIES[v.toLowerCase()]) || v);
+  const out = [];
+  for (const value of values) {
+    const raw = (value || '').trim().replace(/\\s+/g, ' ');
+    if (!raw) continue;
+    const key = raw.toLowerCase();
+    const english = raw.length === 2 ? COUNTRIES[key] : raw;
+    const russian = (english && COUNTRY_NAMES_RU[english.toLowerCase()])
+      || COUNTRY_NAMES_RU[key] || raw;
+    if (out.indexOf(russian) < 0) out.push(russian);
+  }
+  return out;
 }
 
 /**

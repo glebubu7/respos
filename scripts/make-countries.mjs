@@ -16,9 +16,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const names = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+const names = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });\nconst namesRu = new Intl.DisplayNames(['ru'], { type: 'region', fallback: 'none' });
 
-const table = {};
+const table = {};\nconst russian = {};
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 for (const a of letters) {
   for (const b of letters) {
@@ -31,12 +31,12 @@ for (const a of letters) {
     }
     // Skip unassigned codes and the macro-regions CLDR also names (EU, UN…) and the "Unknown Region" placeholder (ZZ).
     if (!name || name === code || ['EU', 'EZ', 'UN', 'QO', 'XA', 'XB', 'ZZ'].includes(code)) continue;
-    table[code.toLowerCase()] = name;
+    table[code.toLowerCase()] = name;\n    let ru;\n    try { ru = namesRu.of(code); } catch (e) { ru = undefined; }\n    if (ru && ru !== code) { russian[name.toLowerCase()] = ru; russian[ru.toLowerCase()] = ru; }
   }
 }
 // Playlists often write "uk" for the United Kingdom (ISO uses "gb"), and
 // "xk" for Kosovo; make sure both forms work.
-if (table.gb) table.uk = table.gb;
+if (table.gb) table.uk = table.gb;\nif (table.gb && russian[table.gb.toLowerCase()]) russian[table.gb.toLowerCase()] = russian[table.gb.toLowerCase()];
 if (!table.xk) table.xk = 'Kosovo';
 
 const keys = Object.keys(table).sort();

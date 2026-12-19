@@ -53,7 +53,7 @@ jobs:
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build020-icon-persistence
+          name: respos-1.2.0-build023-russian-countries
           path: |
             out/respos_1.2.0_all.ipk
             out/respos.manifest.json
