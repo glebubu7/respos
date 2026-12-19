@@ -144,8 +144,7 @@ async function saveChannelIconMap(map, channelCount) {
   // If this cleanup fails, stale records are harmless and the new index works.
   const keep = new Set(entries.map((entry) => entry.id));
   const pruned = await walk('channelIcons', 'readwrite', (value, cursor) => {
-    if (value.id === STORE_ID || keep.has(value.id)) return false;
-    cursor.delete();
+    if (value.id !== STORE_ID && !keep.has(value.id)) cursor.delete();
     return true;
   });
   // Keep refresh metadata separate from lookup entries.
