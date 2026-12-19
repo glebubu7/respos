@@ -68,6 +68,7 @@ export class PlayerScreen extends Screen {
     this.epgRequest = 0;
     /** Channels that failed during this player session; used for silent auto-skip. */
     this.autoFailedChannels = new Set();
+    this.frozenFrame = null;
 
     this.video = h('video', { class: 'player-video', autoplay: true, preload: 'auto' });
     this.tuneEl = h('div', { class: 'tune-overlay' });
@@ -181,6 +182,7 @@ export class PlayerScreen extends Screen {
 
   /** Starts the current channel from its preferred stream. */
   tuneChannel() {
+    this.clearFrozenFrame();
     this.clearTimer('auto-skip');
     this.clearTimer('auto-return');
     this.clearTimer('reconnect');
@@ -264,6 +266,7 @@ export class PlayerScreen extends Screen {
     this.bufferEl.classList.remove('visible');
     if (this.tuned) return;
     this.tuned = true;
+    this.clearFrozenFrame();
     this.reconnectCount = 0;
     this.clearTimer('tune');
     this.clearTimer('reconnect');
@@ -307,6 +310,7 @@ export class PlayerScreen extends Screen {
       this.fail(reason, 0);
       return;
     }
+    this.captureLastFrame();
     const i = this.streamIndex;
     this.tuneStream(i);
     this.recovered = true;
@@ -323,6 +327,7 @@ export class PlayerScreen extends Screen {
     if (!ch || this.errorShown) return;
     this.clearTimer('tune');
     this.clearTimer('stall');
+    this.captureLastFrame();
     this.attempts.push({ stream: this.streamIndex, reason, code });
     const streams = Array.isArray(ch.s) ? ch.s : [];
     let next = -1;
@@ -439,6 +444,7 @@ export class PlayerScreen extends Screen {
     }
 
     this.index = next;
+    this.clearFrozenFrame();
     this.gen += 1;
     this.streamIndex = 0;
     this.hideError();
@@ -462,24 +468,42 @@ export class PlayerScreen extends Screen {
     return box;
   }
 
+  /** Best-effort freeze of the last decoded picture before replacing a failed stream. */
+  captureLastFrame() {
+    if (this.frozenFrame) return true;
+    if (!this.video.videoWidth || !this.video.videoHeight) return false;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = this.video.videoWidth;
+      canvas.height = this.video.videoHeight;
+      const context = canvas.getContext('2d');
+      context.drawImage(this.video, 0, 0, canvas.width, canvas.height);
+      this.frozenFrame = canvas.toDataURL('image/jpeg', 0.82);
+      this.tuneEl.style.backgroundImage = 'url("' + this.frozenFrame + '")';
+      this.tuneEl.classList.add('has-frozen-frame');
+      this.video.pause();
+      return true;
+    } catch (error) {
+      // Some cross-origin streams prohibit canvas capture. Keep retrying anyway.
+      return false;
+    }
+  }
+
+  clearFrozenFrame() {
+    this.frozenFrame = null;
+    this.tuneEl.style.backgroundImage = '';
+    this.tuneEl.classList.remove('has-frozen-frame');
+  }
+
   showTuning(on) {
-    const ch = this.channel();
     this.tuneEl.innerHTML = '';
     this.tuneEl.classList.toggle('visible', !!on);
-    if (!on || !ch) return;
-    const streamNote = ch.s.length > 1 ? `Stream ${(this.streamIndex || 0) + 1} of ${ch.s.length}` : '';
-    const retryCount = this.reconnectCount || 0;
-    const retryNote = retryCount
-      ? `Connection interrupted. Retrying in the background (attempt ${retryCount + 1})…`
-      : 'Connecting to stream…';
-    this.tuneEl.appendChild(h('div', { class: 'tune-card' }, [
-      this.logoBox(ch, 'tune-logo'),
-      h('div', { class: 'spinner' }),
-      h('p', { class: 'tune-title' }, `Tuning ${ch.n}…`),
-      h('p', { class: 'tune-note' }, retryNote),
-      h('div', { class: 'tune-progress' }, h('div', { class: 'tune-progress-value' })),
-      streamNote ? h('p', { class: 'tune-note' }, streamNote) : null,
-    ]));
+    if (!on) {
+      this.clearFrozenFrame();
+      return;
+    }
+    this.tuneEl.appendChild(h('div', { class: 'tune-card' }, [h('div', { class: 'spinner' })]));
+    this.tuneEl.classList.toggle('has-frozen-frame', !!this.frozenFrame);
   }
 
   showBanner() {
