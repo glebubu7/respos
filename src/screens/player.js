@@ -183,6 +183,8 @@ export class PlayerScreen extends Screen {
   tuneChannel() {
     this.clearTimer('auto-skip');
     this.clearTimer('auto-return');
+    this.clearTimer('reconnect');
+    this.reconnectCount = 0;
     const ch = this.channel();
     if (!ch) return;
     lastPlayed.key = ch.k;
@@ -416,6 +418,8 @@ export class PlayerScreen extends Screen {
   zap(delta) {
     this.clearTimer('auto-skip');
     this.clearTimer('auto-return');
+    this.clearTimer('reconnect');
+    this.reconnectCount = 0;
     if (this.list.length < 2) return;
 
     const start = this.index;
