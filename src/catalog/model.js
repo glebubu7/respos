@@ -337,7 +337,7 @@ export function facets(channels) {
   const byName = (map) => Array.from(map.entries()).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   return {
     categories: Array.from(cat.entries()),
-    countries: byName(co),
+    // Preserve first appearance order from the playlist; Map keeps insertion order.\n    countries: Array.from(co.entries()),
     languages: sorted(la),
     qualities: QUALITIES.filter((x) => q.has(x.id)).map((x) => [x.id, q.get(x.id)]),
   };
