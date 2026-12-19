@@ -94,7 +94,7 @@ test('builds channels: merges feeds, drops unplayable and DRM', () => {
   assert.equal(cnn.n, 'CNN');
   assert.equal(cnn.s.length, 2);
   assert.deepEqual(cnn.c, ['News', 'General']);
-  assert.deepEqual(cnn.co, ['United States']);
+  assert.deepEqual(cnn.co, ['Соединенные Штаты']);
   assert.equal(cnn.q, 1080);
   assert.equal(cnn.g, false, 'one stream is not geo-blocked');
   assert.equal(cnn.s[0].u, 'https://example.com/cnn.m3u8', 'non-geo stream first');
@@ -112,7 +112,7 @@ test('language enrichment, filters and facets', () => {
   assert.equal(channels[1].$h, true);
   assert.equal(applyFilter(channels, { text: 'lisboa' }).length, 1);
   assert.equal(applyFilter(channels, { text: 'portug' }).length, 1, 'matches country/language prefixes');
-  assert.equal(applyFilter(channels, { country: 'United States' }).length, 1);
+  assert.equal(applyFilter(channels, { country: 'Соединенные Штаты' }).length, 1);
   assert.equal(applyFilter(channels, { hidePartTime: true }).length, 3);
   assert.equal(applyFilter(channels, { hideHeaders: true }).length, 2);
   assert.equal(applyFilter(channels, { quality: 'fhd' }).length, 1);
@@ -152,5 +152,5 @@ https://example.com/de.m3u8
 `;
   const entries = parseM3U(playlist).entries;
   const channels = buildChannels(entries).channels;
-  assert.deepEqual(channels.map((ch) => ch.co[0]), ['Соединённые Штаты', 'Германия']);
+  assert.deepEqual(channels.map((ch) => ch.co[0]), ['Соединенные Штаты', 'Германия']);
 });
