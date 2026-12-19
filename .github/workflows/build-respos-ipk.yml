@@ -1,4 +1,4 @@
-name: Build Respos build025 Multilingual Countries and Refresh
+name: Build Respos build026 Bilingual EXTGRP Country Normalization
 # Build020 final source checkpoint
 
 on:
@@ -56,7 +56,7 @@ jobs:
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build025-multilingual-countries-refresh
+          name: respos-1.2.0-build026-multilingual-countries-refresh
           path: |
             out/respos_1.2.0_all.ipk
             out/respos.manifest.json
