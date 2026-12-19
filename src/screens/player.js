@@ -238,6 +238,7 @@ export class PlayerScreen extends Screen {
     this.tuned = false;
     this.recovered = false;
     this.clearTimer('stall');
+    this.clearTimer('reconnect');
     this.showTuning(true);
     this.bufferEl.classList.remove('visible');
     try {
@@ -261,7 +262,9 @@ export class PlayerScreen extends Screen {
     this.bufferEl.classList.remove('visible');
     if (this.tuned) return;
     this.tuned = true;
+    this.reconnectCount = 0;
     this.clearTimer('tune');
+    this.clearTimer('reconnect');
     this.showTuning(false);
     const ch = this.channel();
     const src = catalog.source ? catalog.source.id : '';
@@ -328,11 +331,42 @@ export class PlayerScreen extends Screen {
       }
     }
     if (next >= 0) {
-      toast(`Stream ${this.streamIndex + 1} didn’t play. Trying stream ${next + 1} of ${streams.length}…`);
       this.tuneStream(next);
       return;
     }
-    this.skipFailedChannel();
+
+    // A timeout or network error is often temporary. Keep the selected
+    // channel on screen and retry its streams with bounded backoff instead
+    // of silently zapping to another channel.
+    this.scheduleReconnect();
+  }
+
+  /**
+   * Retry the selected channel in the background. Delay grows from 2s to
+   * 30s, while the tuning overlay and indeterminate progress bar stay visible.
+   */
+  scheduleReconnect() {
+    const ch = this.channel();
+    if (!ch || !Array.isArray(ch.s) || !ch.s.some((stream) => stream && stream.u)) return;
+    this.clearTimer('tune');
+    this.clearTimer('stall');
+    this.tried = new Set();
+    const delay = Math.min(30000, 2000 * Math.pow(2, Math.min(this.reconnectCount || 0, 4)));
+    this.reconnectCount = (this.reconnectCount || 0) + 1;
+    this.tuned = false;
+    this.showTuning(true);
+    this.bufferEl.classList.remove('visible');
+    const gen = this.gen;
+    this.setTimer('reconnect', delay, () => {
+      if (gen !== this.gen) return;
+      const current = this.channel();
+      if (!current || current.k !== ch.k) return;
+      const preferred = workingStream.has(ch.k) ? workingStream.get(ch.k) : 0;
+      const first = current.s[preferred] && current.s[preferred].u
+        ? preferred
+        : current.s.findIndex((stream) => stream && stream.u);
+      if (first >= 0) this.tuneStream(first);
+    });
   }
 
   /**
@@ -430,10 +464,16 @@ export class PlayerScreen extends Screen {
     this.tuneEl.classList.toggle('visible', !!on);
     if (!on || !ch) return;
     const streamNote = ch.s.length > 1 ? `Stream ${(this.streamIndex || 0) + 1} of ${ch.s.length}` : '';
+    const retryCount = this.reconnectCount || 0;
+    const retryNote = retryCount
+      ? `Connection interrupted. Retrying in the background (attempt ${retryCount + 1})…`
+      : 'Connecting to stream…';
     this.tuneEl.appendChild(h('div', { class: 'tune-card' }, [
       this.logoBox(ch, 'tune-logo'),
       h('div', { class: 'spinner' }),
       h('p', { class: 'tune-title' }, `Tuning ${ch.n}…`),
+      h('p', { class: 'tune-note' }, retryNote),
+      h('div', { class: 'tune-progress' }, h('div', { class: 'tune-progress-value' })),
       streamNote ? h('p', { class: 'tune-note' }, streamNote) : null,
     ]));
   }
