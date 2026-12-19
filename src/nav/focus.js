@@ -225,6 +225,20 @@ export function move(dir) {
   if (!current || !isUsable(current) || !topLayer().contains(current)) {
     return focusFirst();
   }
+  // The category strip is a horizontal rail. At its first chip, Left
+  // must stop instead of escaping the content zone into the sidebar.
+  if (dir === 'left') {
+    const categoryTrack = current.closest('.category-track');
+    if (categoryTrack) {
+      const chips = categoryTrack.querySelectorAll('.focusable');
+      let first = null;
+      for (let i = 0; i < chips.length; i += 1) {
+        if (isUsable(chips[i])) { first = chips[i]; break; }
+      }
+      if (first === current) return false;
+    }
+  }
+
   const from = box(current);
   // Up/Down never leave the current zone (e.g. from the content into the
   // sidebar); only Left/Right cross between zones.

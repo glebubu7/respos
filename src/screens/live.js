@@ -47,7 +47,7 @@ export class ChannelsScreen extends Screen {
     this.countEl = h('span', { class: 'page-count' });
     this.statusEl = h('span', { class: 'page-status' });
     this.toolbar = h('div', { class: 'toolbar' });
-    this.chipsTrack = h('div', { class: 'row-track nav-group' });
+    this.chipsTrack = h('div', { class: 'row-track nav-group category-track' });
     this.chipsRow = h('div', { class: 'chips-row' }, h('div', { class: 'row-viewport' }, this.chipsTrack));
     this.summaryEl = h('div', { class: 'filter-summary' });
     this.hintEl = h('div', { class: 'hint-bar' });
