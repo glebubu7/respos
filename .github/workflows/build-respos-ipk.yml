@@ -1,4 +1,4 @@
-name: Build Respos build024 Russian Countries and Refresh
+name: Build Respos build025 Multilingual Countries and Refresh
 # Build020 final source checkpoint
 
 on:
@@ -56,7 +56,7 @@ jobs:
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build024-russian-countries-playlist-icons
+          name: respos-1.2.0-build025-multilingual-countries-refresh
           path: |
             out/respos_1.2.0_all.ipk
             out/respos.manifest.json
