@@ -1,4 +1,4 @@
-name: Build Respos build017 Icon Sources
+name: Build Respos build018 Icon Sources
 
 on:
   workflow_dispatch:
@@ -52,7 +52,7 @@ jobs:
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build017-icon-sources
+          name: respos-1.2.0-build018-icon-sources
           path: |
             out/respos_1.2.0_all.ipk
             out/respos.manifest.json
