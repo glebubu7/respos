@@ -60,6 +60,9 @@ function load() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
+    // Older releases defaulted to a 10 MB logo cache. Move that old default
+    // to the larger persistent cache so logos are not constantly evicted.
+    if (parsed.logoBudgetMB === 10) parsed.logoBudgetMB = 100;
     return Object.assign({}, DEFAULTS, parsed);
   } catch (e) {
     return Object.assign({}, DEFAULTS);
