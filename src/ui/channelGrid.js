@@ -150,7 +150,9 @@ export class ChannelGrid {
     const gap = 1.25 * rem;
     const tileW = (width - gap * (COLUMNS - 1)) / COLUMNS;
     const plateH = tileW * 0.5625;
-    const tileH = plateH + 4.2 * rem; // plate + name + badge line
+    // The tile contains a 1.8rem name line, margins and a 1.8rem badge
+    // line. Reserve enough room so the last row and its badges are not clipped.
+    const tileH = plateH + 4.8 * rem;
     const rowH = tileH + gap;
     const visibleRows = Math.max(1, Math.floor((height + gap) / rowH));
     this.metrics = {
@@ -215,7 +217,9 @@ export class ChannelGrid {
     const m = this.measure();
     if (m.width <= 0) return;
     const rows = this.rows();
-    this.inner.style.height = `${rows * m.rowH}px`;
+    // Extra tail space keeps the final row fully reachable on TV viewports
+    // whose fractional rem rounding would otherwise clip its lower edge.
+    this.inner.style.height = `${rows ? rows * m.rowH + m.gap : 0}px`;
     const from = Math.max(0, (this.firstRow - 1) * COLUMNS);
     const to = Math.min(this.items.length, (this.firstRow + m.visibleRows + 2) * COLUMNS);
     for (const [i, t] of this.tiles) {
