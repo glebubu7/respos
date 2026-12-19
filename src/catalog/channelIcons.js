@@ -5,7 +5,7 @@
  * records are never parsed, indexed, stored, or shown. The XML document is
  * transient; only the compact channel-id/name -> logo URL map is persisted.
  */
-import { openDb, request, transaction } from '../store/db.js';
+import { openDb, request, transaction, walk } from '../store/db.js';
 import { fetchText } from '../net/http.js';
 import { listIconSources } from './iconSources.js';
 
@@ -127,11 +127,9 @@ export async function loadChannelIcons() {
 /** Store each channel-id/name lookup separately, avoiding one huge IDB value. */
 async function saveChannelIconMap(map, channelCount) {
   const entries = Object.keys(map).map((key) => ({ id: key, value: map[key] }));
-  const cleared = await transaction('channelIcons', 'readwrite', (tx) => {
-    tx.objectStore('channelIcons').clear();
-    return true;
-  });
-  if (cleared === null) return false;
+  // Keep the last known-good icon index intact while the new one is written.
+  // A TV shutdown, quota error, or interrupted batch must never erase the
+  // previously working logos.
   const batchSize = 250;
   for (let offset = 0; offset < entries.length; offset += batchSize) {
     const batch = entries.slice(offset, offset + batchSize);
@@ -142,12 +140,19 @@ async function saveChannelIconMap(map, channelCount) {
     });
     if (saved === null) return false;
   }
-  // Keep refresh metadata separate from lookup entries so the 24-hour cache
-  // policy continues to work with the new per-record layout.
+  // Prune obsolete records only after every new record has been stored.
+  // If this cleanup fails, stale records are harmless and the new index works.
+  const keep = new Set(entries.map((entry) => entry.id));
+  const pruned = await walk('channelIcons', 'readwrite', (value, cursor) => {
+    if (value.id === STORE_ID || keep.has(value.id)) return false;
+    cursor.delete();
+    return true;
+  });
+  // Keep refresh metadata separate from lookup entries.
   const metadata = await request('channelIcons', 'readwrite', (store) => store.put({
     id: STORE_ID, updatedAt: Date.now(), channels: channelCount,
   }));
-  return metadata !== null;
+  return metadata !== null && pruned !== null;
 }
 
 function findIcon(channel) {
