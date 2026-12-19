@@ -49,7 +49,6 @@ export class SettingsScreen extends Screen {
     });
     this.el.appendChild(h('header', { class: 'page-header settings-header' }, [
       h('div', { class: 'page-heading' }, [h('h1', { class: 'page-title' }, 'Настройки')]),
-      this.phoneSetupQr,
     ]));
     this.el.appendChild(this.listEl);
   }
@@ -424,9 +423,10 @@ export class SettingsScreen extends Screen {
     const items = [];
     const section = (title) => items.push(h('h2', { class: 'settings-section' }, title));
 
+    items.push(this.phoneSetupQr);
     section('Настройка с телефона');
-    items.push(this.row('phoneSetup', 'Обновить QR-код управления', 'Показать справа сверху', () => this.openPhoneSetup(),
-      'QR-код постоянно отображается в правой верхней части настроек'));
+    items.push(this.row('phoneSetup', 'Обновить QR-код управления', 'Обновить', () => this.openPhoneSetup(),
+      'QR-код остаётся видимым в начале настроек'));
     items.push(this.row('phoneSetupReset', 'Сбросить подключение телефона', 'Отозвать доступ', async () => {
       const ok = await confirmDialog({
         title: 'Сбросить подключение телефона?',
