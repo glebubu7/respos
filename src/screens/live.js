@@ -128,7 +128,7 @@ export class ChannelsScreen extends Screen {
       t.appendChild(h('div', {
         class: 'button ghost focusable',
         onSelect: () => this.refreshNow(),
-      }, [icon('refresh'), 'Обновить плейлист и иконки']));
+      }, [icon('refresh'), 'Обновить']));
     } else if (this.mode === 'recent') {
       t.appendChild(h('div', {
         class: 'button ghost focusable',
