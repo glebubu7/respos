@@ -117,7 +117,8 @@ test('language enrichment, filters and facets', () => {
   assert.equal(applyFilter(channels, { hideHeaders: true }).length, 2);
   assert.equal(applyFilter(channels, { quality: 'fhd' }).length, 1);
   const f = facets(channels);
-  assert.equal(f.categories[0][0], 'General');
+  assert.equal(f.categories[0][0], 'News', 'categories preserve first appearance in playlist');
+  assert.deepEqual(f.categories.map((entry) => entry[0]), ['News', 'General', 'Kids', 'Music']);
   assert.deepEqual(f.qualities.map((q) => q[0]), ['sd', 'fhd']);
 });
 
