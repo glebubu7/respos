@@ -1,4 +1,4 @@
-name: Build Respos build020 Icon Persistence and Navigation
+name: Build Respos build024 Russian Countries and Refresh
 # Build020 final source checkpoint
 
 on:
@@ -35,6 +35,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Generate Russian country names
+        run: npm run countries
+
       - name: Run tests
         run: npm test
 
@@ -53,7 +56,7 @@ jobs:
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build023-russian-countries
+          name: respos-1.2.0-build024-russian-countries-playlist-icons
           path: |
             out/respos_1.2.0_all.ipk
             out/respos.manifest.json
