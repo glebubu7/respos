@@ -99,7 +99,7 @@ test('builds channels: merges feeds, drops unplayable and DRM', () => {
   assert.equal(cnn.g, false, 'one stream is not geo-blocked');
   assert.equal(cnn.s[0].u, 'https://example.com/cnn.m3u8', 'non-geo stream first');
   const rtp = channels[1];
-  assert.deepEqual(rtp.co, ['Portugal']);
+  assert.deepEqual(rtp.co, ['Португалия']);
   assert.equal(rtp.p, true);
   assert.equal(rtp.s[0].a, 'Mozilla/5.0');
 });
