@@ -15,7 +15,7 @@ export const REFRESH_POLICIES = {
 };
 
 /** Logo cache size choices, in MB. 0 = logos in RAM only (nothing stored). */
-export const LOGO_BUDGETS_MB = [0, 5, 10, 25];
+export const LOGO_BUDGETS_MB = [0, 25, 50, 100, 250];
 
 /** Seconds to wait for a stream to start before trying the next one. */
 export const TUNE_TIMEOUTS = [10, 15, 20, 30];
@@ -35,7 +35,7 @@ export const DEFAULTS = {
   /** Show channel logos at all. Off stores nothing and downloads nothing. */
   logos: true,
   /** Persistent logo cache size in MB (see LOGO_BUDGETS_MB). */
-  logoBudgetMB: 10,
+  logoBudgetMB: 100,
   /** Hide channels whose every stream is marked [Geo-blocked]. */
   hideGeo: false,
   /** Hide channels whose every stream is marked [Not 24/7]. */
