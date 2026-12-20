@@ -466,6 +466,8 @@ export class SettingsScreen extends Screen {
 
     section('Воспроизведение');
     items.push(this.picker('tuneTimeout', 'Прекратить попытки запуска через', TUNE_TIMEOUTS.map((n) => ({ label: `${n} секунд`, value: n }))));
+    items.push(this.toggle('backupFailover', 'Резервные потоки из других плейлистов', 'При сбое искать этот канал в остальных сохранённых плейлистах. По умолчанию выключено.'));
+    items.push(this.picker('backupDelay', 'Ждать перед поиском резервного потока', [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].map((n) => ({ label: `${n} секунд`, value: n })), 'Задержка после исчерпания потоков текущего плейлиста.'));
     items.push(this.picker('startWith', 'При запуске открывать', Object.keys(START_MODES).map((k) => ({ label: START_MODES[k], value: k }))));
 
     section('Хранилище');
