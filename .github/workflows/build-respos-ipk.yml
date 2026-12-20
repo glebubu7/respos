@@ -1,5 +1,5 @@
-name: Build Respos build026 Bilingual EXTGRP Country Normalization
-# Build020 final source checkpoint
+name: Build Respos build026 and publish latest release
+# Build026: build, verify, and publish the stable latest release
 
 on:
   workflow_dispatch:
@@ -16,6 +16,9 @@ on:
       - 'tests/**'
       - 'services/helper/**'
       - '.github/workflows/build-respos-ipk.yml'
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -62,3 +65,27 @@ jobs:
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
+
+      - name: Publish or update the stable latest release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: latest
+          name: Respos — Latest
+          target_commitish: ${{ github.sha }}
+          files: |
+            out/respos_1.2.0_all.ipk
+            out/respos.manifest.json
+            out/package-info.txt
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          make_latest: true
+          draft: false
+          prerelease: false
+          body: |
+            Автоматическая стабильная сборка Respos.
+
+            IPK: `respos_1.2.0_all.ipk`
+            Ветка: `${{ github.ref_name }}`
+            Коммит: `${{ github.sha }}`
+
+            Файл IPK заменяется при каждой успешной сборке этой ветки.
