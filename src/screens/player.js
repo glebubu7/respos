@@ -288,8 +288,8 @@ export class PlayerScreen extends Screen {
       this.backupCandidate ? this.backupCandidate.stream.u : (ch.s[this.streamIndex] && ch.s[this.streamIndex].u));
     if (this.backupMode && this.backupCandidate) {
       toast('Переключено на плейлист: ' + this.backupCandidate.sourceName);
-      this.backupMode = false;
-      this.backupCandidate = null;
+      // Keep backupMode active while this alternate is playing so a later
+      // failure continues with the next provider instead of returning to A.
     }
     addRecent(src, ch);
     setFailed(src, ch.k, false);
@@ -444,6 +444,9 @@ export class PlayerScreen extends Screen {
     this.clearTimer('tune');
     this.clearTimer('stall');
     this.tried = new Set();
+    this.backupSearchStarted = false;
+    this.backupMode = false;
+    this.backupCandidate = null;
     const delay = Math.min(30000, 2000 * Math.pow(2, Math.min(this.reconnectCount || 0, 4)));
     this.reconnectCount = (this.reconnectCount || 0) + 1;
     this.tuned = false;
