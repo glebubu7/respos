@@ -46,6 +46,10 @@ export const DEFAULTS = {
   hideFailed: false,
   /** Seconds before a stream that hasn't started counts as failed. */
   tuneTimeout: 15,
+  /** Automatically search other cached playlists when the current channel fails. Off by default. */
+  backupFailover: false,
+  /** Seconds to wait before searching other playlists. */
+  backupDelay: 15,
   /** Key of START_MODES. */
   startWith: 'live',
   /** The one-time notice about where channels come from was acknowledged. */
