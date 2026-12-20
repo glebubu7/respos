@@ -1,5 +1,5 @@
-name: Build Respos build026 and publish latest release
-# Build026: build, verify, and publish the stable latest release
+name: Build Respos build027 and publish latest release
+# Build027: optional cross-playlist stream failover
 
 on:
   workflow_dispatch:
@@ -59,7 +59,7 @@ jobs:
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build026-multilingual-countries-refresh
+          name: respos-1.2.0-build027-multilingual-countries-refresh
           path: |
             out/respos_1.2.0_all.ipk
             out/respos.manifest.json
