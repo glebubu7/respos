@@ -28,6 +28,8 @@ import { bindLogo } from '../cache/logoCache.js';
 import { catalog, onCatalogChange } from '../catalog/catalog.js';
 import { getEpgWindow } from '../catalog/epgEngine.js';
 import { getSettings } from '../settings.js';
+import { listSources } from '../catalog/sources.js';
+import { getBackupStreams, recordSuccessfulStream } from '../catalog/failover.js';
 import { addRecent, setFailed } from '../userdata.js';
 import { probe, describeStatus } from '../net/http.js';
 import { initials, qualityLabel } from '../ui/channelGrid.js';
@@ -69,6 +71,10 @@ export class PlayerScreen extends Screen {
     /** Channels that failed during this player session; used for silent auto-skip. */
     this.autoFailedChannels = new Set();
     this.frozenFrame = null;
+    this.backupQueue = [];
+    this.backupMode = false;
+    this.backupCandidate = null;
+    this.backupSearchStarted = false;
 
     this.video = h('video', { class: 'player-video', autoplay: true, preload: 'auto' });
     this.tuneEl = h('div', { class: 'tune-overlay' });
@@ -193,6 +199,10 @@ export class PlayerScreen extends Screen {
     this.hideError();
     this.attempts = [];
     this.tried = new Set();
+    this.backupQueue = [];
+    this.backupMode = false;
+    this.backupCandidate = null;
+    this.backupSearchStarted = false;
 
     if (ch.available === false || !Array.isArray(ch.s) || !ch.s.length) {
       this.forcedStream = null;
@@ -274,6 +284,13 @@ export class PlayerScreen extends Screen {
     const ch = this.channel();
     const src = catalog.source ? catalog.source.id : '';
     workingStream.set(ch.k, this.streamIndex);
+    recordSuccessfulStream(ch, this.backupCandidate ? this.backupCandidate.sourceId : src,
+      this.backupCandidate ? this.backupCandidate.stream.u : (ch.s[this.streamIndex] && ch.s[this.streamIndex].u));
+    if (this.backupMode && this.backupCandidate) {
+      toast('Переключено на плейлист: ' + this.backupCandidate.sourceName);
+      this.backupMode = false;
+      this.backupCandidate = null;
+    }
     addRecent(src, ch);
     setFailed(src, ch.k, false);
     this.autoFailedChannels.delete(ch.k);
@@ -329,6 +346,10 @@ export class PlayerScreen extends Screen {
     this.clearTimer('stall');
     this.captureLastFrame();
     this.attempts.push({ stream: this.streamIndex, reason, code });
+    if (this.backupMode) {
+      this.tryNextBackup();
+      return;
+    }
     const streams = Array.isArray(ch.s) ? ch.s : [];
     let next = -1;
     for (let i = 0; i < streams.length; i += 1) {
@@ -342,10 +363,75 @@ export class PlayerScreen extends Screen {
       return;
     }
 
-    // A timeout or network error is often temporary. Keep the selected
-    // channel on screen and retry its streams with bounded backoff instead
-    // of silently zapping to another channel.
+    // After exhausting streams in the active playlist, optionally search
+    // other cached playlists. The feature is opt-in and defaults to off.
+    if (getSettings().backupFailover) {
+      this.scheduleBackupSearch();
+      return;
+    }
     this.scheduleReconnect();
+  }
+
+  /** Waits the configured interval before searching other cached playlists. */
+  scheduleBackupSearch() {
+    if (this.backupSearchStarted) {
+      this.tryNextBackup();
+      return;
+    }
+    this.backupSearchStarted = true;
+    const seconds = Math.max(10, Math.min(60, Number(getSettings().backupDelay) || 15));
+    this.clearTimer('tune');
+    this.clearTimer('stall');
+    this.tuned = false;
+    this.showTuning(true);
+    this.bufferEl.classList.remove('visible');
+    const gen = this.gen;
+    this.setTimer('backup-delay', seconds * 1000, async () => {
+      if (gen !== this.gen || this.tuned) return;
+      try {
+        const ch = this.channel();
+        const activeId = catalog.source ? catalog.source.id : '';
+        this.backupQueue = await getBackupStreams(ch, activeId);
+      } catch (error) {
+        this.backupQueue = [];
+      }
+      if (gen === this.gen) this.tryNextBackup();
+    });
+  }
+
+  /** Tries the next ranked backup candidate without changing channel identity. */
+  tryNextBackup() {
+    this.clearTimer('tune');
+    this.clearTimer('stall');
+    const candidate = this.backupQueue && this.backupQueue.shift();
+    if (!candidate) {
+      this.backupMode = false;
+      this.backupCandidate = null;
+      this.scheduleReconnect();
+      return;
+    }
+    this.backupMode = true;
+    this.backupCandidate = candidate;
+    this.gen += 1;
+    this.tuned = false;
+    this.recovered = false;
+    this.streamIndex = -1;
+    this.showTuning(true);
+    this.bufferEl.classList.remove('visible');
+    try {
+      this.video.src = candidate.stream.u;
+      this.video.load();
+      const p = this.video.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (error) {
+      this.tryNextBackup();
+      return;
+    }
+    const gen = this.gen;
+    const seconds = getSettings().tuneTimeout || 15;
+    this.setTimer('tune', seconds * 1000, () => {
+      if (gen === this.gen && !this.tuned) this.fail('timeout', 0);
+    });
   }
 
   /**
