@@ -234,14 +234,13 @@ XmltvParser.prototype.processTag = function (raw) {
     this.current = {
       type: name,
       data: name === 'channel'
-        ? { id: attrs.id || '', names: [], icon: '' }
-        : { channel: attrs.channel || '', start: parseXmltvDate(attrs.start), stop: parseXmltvDate(attrs.stop),
-            title: '', description: '', categories: [] }
+        ? { id: attrs.id || '', names: [] }
+        : { channel: attrs.channel || '', start: parseXmltvDate(attrs.start), stop: parseXmltvDate(attrs.stop), title: '' }
     };
   } else if (this.current) {
     allowed = this.current.type === 'channel'
-      ? ['display-name', 'icon']
-      : ['title', 'desc', 'category'];
+      ? ['display-name']
+      : ['title'];
     if (allowed.indexOf(name) >= 0 && this.stack[this.stack.length - 1] === this.current.type) {
       this.field = { name: name, value: '', attrs: attrs };
     }
@@ -258,11 +257,8 @@ XmltvParser.prototype.closeField = function () {
   data = this.current.data;
   if (this.current.type === 'channel') {
     if (name === 'display-name' && value) data.names.push(value);
-    if (name === 'icon' && !data.icon && this.field.attrs.src) data.icon = this.field.attrs.src;
   } else {
     if (name === 'title' && !data.title) data.title = value;
-    if (name === 'desc' && !data.description) data.description = value;
-    if (name === 'category' && value && data.categories.indexOf(value) < 0) data.categories.push(value);
   }
   this.field = null;
 };
