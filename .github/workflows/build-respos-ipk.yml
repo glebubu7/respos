@@ -1,5 +1,5 @@
 name: Build Respos build029 and publish latest release
-# Build028: optional cross-playlist stream failover
+# Build029: ProgramTV current/next guide, title and time only
 
 on:
   workflow_dispatch:
@@ -62,7 +62,7 @@ jobs:
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build029-multilingual-countries-refresh
+          name: respos-1.2.0-build029-programtv-now-next-epg
           path: |
             out/Respos_1.2.0_build029.ipk
             out/respos.manifest.json
