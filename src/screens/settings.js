@@ -509,7 +509,7 @@ export class SettingsScreen extends Screen {
           + 'Сопоставлено с плейлистом: ' + epgChannelCount + ' из ' + epgTotalChannels + ' каналов.'));
     if (epgActiveProgress) items.push(h('p', { class: 'settings-note' }, epgProgressText));
     items.push(this.row('epgRefreshNow', 'Скачать / обновить телепрограмму', epgActiveProgress ? 'Загрузка…' : 'ProgramTV · XMLTV.GZ',
-      () => this.refreshProgramGuide(), 'Загрузить http://programtv.ru/xmltv.xml.gz и обработать программу передач.'));
+      () => this.refreshProgramGuide(), 'Загрузить https://ip-tv.dev/epg/epg-lite.xml (обычный XML без .gz) и обработать программу передач.'));
     items.push(this.row('epgSources', 'Источники и статистика EPG',
       this.epgStatusLoading ? 'Проверка…' : String(epgSources.length), () => this.manageEpgSources(),
       epgSources.map((source) => source.name + ': ' + (source.hasData ? source.channels + ' каналов / ' + source.programmes + ' передач' : 'не загружено')).join(' · ') || 'Нет источников'));
