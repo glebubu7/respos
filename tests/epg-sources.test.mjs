@@ -28,7 +28,7 @@ test('adds manual sources and avoids duplicate URLs', () => {
   assert.equal(first.kind, 'manual');
   assert.equal(first.name, 'My guide');
   assert.equal(duplicate.id, first.id);
-  assert.equal(epg.listEpgSources().length, 1);
+  assert.equal(epg.listEpgSources().length, 2);
 });
 
 test('playlist EPG discovery is disabled and does not add sources', () => {
@@ -38,8 +38,9 @@ test('playlist EPG discovery is disabled and does not add sources', () => {
     'https://two.example/epg.xml',
   ]);
 
-  assert.equal(list.length, 0);
-  assert.equal(epg.listEpgSources().length, 0);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].url, 'http://programtv.ru/xmltv.xml.gz');
+  assert.equal(epg.listEpgSources().length, 1);
 });
 
 test('playlist sync cannot add or remove manually configured sources', () => {
@@ -50,8 +51,8 @@ test('playlist sync cannot add or remove manually configured sources', () => {
   epg.syncDiscoveredEpg('playlist-1', ['https://new.example/guide.xml']);
 
   const list = epg.listEpgSources();
-  assert.equal(list.length, 1);
-  assert.equal(list[0].id, manual.id);
+  assert.equal(list.length, 2);
+  assert.equal(list.find((item) => item.id === manual.id).id, manual.id);
   assert.equal(list[0].url, 'https://manual.example/guide.xml');
 });
 
@@ -63,7 +64,7 @@ test('legacy discovered sources are filtered from saved storage', async () => {
   ] }));
   // Reload the module to exercise the storage migration on initialization.
   const fresh = await import(`../src/catalog/epgSources.js?migration-test=${Date.now()}`);
-  assert.deepEqual(fresh.listEpgSources().map((item) => item.id), ['manual-1']);
+  assert.deepEqual(fresh.listEpgSources().map((item) => item.id), ['epg-programtv-default', 'manual-1']);
 });
 
 test('can disable and remove a source', () => {
@@ -74,4 +75,5 @@ test('can disable and remove a source', () => {
   assert.equal(epg.getEpgSource(source.id).enabled, false);
   assert.equal(epg.removeEpgSource(source.id), true);
   assert.equal(epg.getEpgSource(source.id), null);
+  assert.equal(epg.listEpgSources().some((item) => item.builtin), true);
 });
