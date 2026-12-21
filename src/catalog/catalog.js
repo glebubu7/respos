@@ -21,6 +21,7 @@ import {
 import { activeSource, getSource } from './sources.js';
 import { REFRESH_POLICIES, getSettings } from '../settings.js';
 import { applyChannelIcons } from './channelIcons.js';
+import { getEpgMatches } from './epgEngine.js';
 
 /** Most channels kept from one playlist; more would strain the TV's RAM. */
 export const MAX_CHANNELS = 60000;
@@ -80,8 +81,23 @@ function emit() {
 }
 
 /** Programme guide is disabled in icons-only mode. */
+let epgMatchRequest = 0;
 export async function refreshCatalogEpgMatches() {
-  catalog.epgMatches = {};
+  const requestId = ++epgMatchRequest;
+  const channels = catalog.channels.slice();
+  if (!channels.length) { catalog.epgMatches = {}; return catalog.epgMatches; }
+  try {
+    const result = await getEpgMatches(channels);
+    if (requestId === epgMatchRequest && channels === catalog.channels) {
+      catalog.epgMatches = result.matches || {};
+    } else if (requestId === epgMatchRequest) {
+      catalog.epgMatches = result.matches || {};
+    }
+  } catch (error) {
+    console.warn('Could not match XMLTV guide to the playlist', error);
+    if (requestId === epgMatchRequest) catalog.epgMatches = {};
+  }
+  emit();
   return catalog.epgMatches;
 }
 
@@ -161,6 +177,7 @@ export async function loadActive() {
   }
   if (!loaded) install(source, []);
   emit();
+  refreshCatalogEpgMatches().catch(() => {});
 
   const meta = catalogMeta(source.id);
   const policy = REFRESH_POLICIES[getSettings().refresh] || REFRESH_POLICIES.week;
@@ -254,6 +271,7 @@ async function doRefresh(sourceId) {
     if (isActive()) {
       install(source, channels);
       catalog.error = '';
+      refreshCatalogEpgMatches().catch(() => {});
     }
     return { count: channels.length, skipped: built.skipped, truncated };
   } catch (e) {
