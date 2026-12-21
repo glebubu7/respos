@@ -10,6 +10,7 @@ import { getSettings, REFRESH_POLICIES } from '../settings.js';
 import {
   getEpgStatus, refreshEpgSource,
 } from './epgEngine.js';
+import { refreshCatalogEpgMatches } from './catalog.js';
 
 let activeRun = null;
 
@@ -29,6 +30,7 @@ async function runRefresh(force) {
   for (const source of selected) {
     try {
       const result = await refreshEpgSource(source.id);
+      await refreshCatalogEpgMatches().catch(() => {});
       results.push({ sourceId: source.id, name: source.name, ok: true, result });
     } catch (error) {
       results.push({
