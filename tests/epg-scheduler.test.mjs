@@ -27,6 +27,7 @@ test('disabled sources are skipped by forced refresh', async () => {
   sources.resetEpgSources();
   const source = sources.addEpgSource('Guide', 'https://guide.example/epg.xml');
   sources.setEpgSourceEnabled(source.id, false);
+  sources.setEpgSourceEnabled('epg-programtv-default', false);
   const result = await scheduler.refreshAllEpgSources();
   assert.deepEqual(result, []);
 });
@@ -34,5 +35,6 @@ test('disabled sources are skipped by forced refresh', async () => {
 test('scheduler returns an empty result when no sources exist', async () => {
   sources.resetEpgSources();
   settings.updateSettings({ epgRefresh: 'day' });
+  sources.setEpgSourceEnabled('epg-programtv-default', false);
   assert.deepEqual(await scheduler.refreshDueEpgSources(), []);
 });
