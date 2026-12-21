@@ -53,7 +53,7 @@ test('playlist sync cannot add or remove manually configured sources', () => {
   const list = epg.listEpgSources();
   assert.equal(list.length, 2);
   assert.equal(list.find((item) => item.id === manual.id).id, manual.id);
-  assert.equal(list[0].url, 'https://manual.example/guide.xml');
+  assert.equal(list.find((item) => item.id === manual.id).url, 'https://manual.example/guide.xml');
 });
 
 test('legacy discovered sources are filtered from saved storage', async () => {
