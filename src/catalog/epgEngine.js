@@ -29,7 +29,6 @@ const MAX_STORED_BYTES = FILE_STORAGE_AVAILABLE ? 128 * 1024 * 1024 : 8 * 1024 *
 const EPG_PAST_WINDOW_MS = FILE_STORAGE_AVAILABLE ? 24 * 60 * 60 * 1000 : 6 * 60 * 60 * 1000;
 const EPG_FUTURE_WINDOW_MS = FILE_STORAGE_AVAILABLE ? 7 * 24 * 60 * 60 * 1000 : 48 * 60 * 60 * 1000;
 const MAX_TITLE_LENGTH = FILE_STORAGE_AVAILABLE ? 300 : 180;
-const MAX_DESCRIPTION_LENGTH = 0;
 let generationSequence = 0;
 const sourceErrors = Object.create(null);
 const epgProgressListeners = [];
