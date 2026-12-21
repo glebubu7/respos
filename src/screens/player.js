@@ -68,6 +68,7 @@ export class PlayerScreen extends Screen {
     this.popError = null;
     this.epgTimer = null;
     this.epgRequest = 0;
+    this.epgBannerRequest = 0;
     /** Channels that failed during this player session; used for silent auto-skip. */
     this.autoFailedChannels = new Set();
     this.frozenFrame = null;
@@ -606,6 +607,8 @@ export class PlayerScreen extends Screen {
     if (isFav(ch)) badges.push(h('span', { class: 'badge fav' }, '♥ Favourite'));
     this.bannerEl.innerHTML = '';
     this.bannerEl.appendChild(this.logoBox(ch, 'banner-logo'));
+    this.bannerEpgEl = h('div', { class: 'banner-epg' });
+    this.bannerEl.appendChild(this.bannerEpgEl);
     this.bannerEl.appendChild(h('div', { class: 'banner-text' }, [
       h('div', { class: 'banner-position' }, this.list.length > 1 ? `${this.index + 1} / ${this.list.length}` : ''),
       h('div', { class: 'banner-name' }, ch.n),
@@ -614,7 +617,38 @@ export class PlayerScreen extends Screen {
       h('div', { class: 'banner-hint' }, 'OK menu · ▲▼ channels · Green favourite · Blue stats · Back to list'),
     ]));
     this.bannerEl.classList.add('visible');
+    this.updateBannerEpg(ch);
     this.setTimer('banner', BANNER_MS, () => this.bannerEl.classList.remove('visible'));
+  }
+
+  /** Shows the current XMLTV programme beside the channel name. */
+  async updateBannerEpg(channel) {
+    const requestId = ++this.epgBannerRequest;
+    const target = this.bannerEpgEl;
+    if (!target) return;
+    target.innerHTML = '';
+    const match = catalog.epgMatches && catalog.epgMatches[channel.k];
+    if (!match || !match.channelId) return;
+    let windowData = null;
+    try {
+      windowData = await getEpgWindow(match.channelId, channel.n, Date.now(), 0);
+    } catch (error) {
+      return;
+    }
+    if (requestId !== this.epgBannerRequest || this.channel() !== channel || !this.bannerEl.classList.contains('visible')) return;
+    const programme = windowData && windowData.current;
+    if (!programme) return;
+    const start = new Date(programme.start);
+    const stop = new Date(programme.stop);
+    const format = (date) => String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+    const now = Date.now();
+    const progress = Math.max(0, Math.min(100, ((now - programme.start) / Math.max(1, programme.stop - programme.start)) * 100));
+    target.appendChild(h('div', { class: 'banner-epg-label' }, 'СЕЙЧАС В ЭФИРЕ'));
+    target.appendChild(h('div', { class: 'banner-epg-title' }, programme.title || 'Без названия'));
+    target.appendChild(h('div', { class: 'banner-epg-time' }, format(start) + ' – ' + format(stop)));
+    target.appendChild(h('div', { class: 'banner-epg-progress' }, h('div', {
+      class: 'banner-epg-progress-value', style: { width: progress + '%' },
+    })));
   }
 
   /** Statistics overlay (Blue): resolution, stream, buffer, dropped frames. */
@@ -906,7 +940,7 @@ export class PlayerScreen extends Screen {
       return true;
     }
     if (isEnter(e)) {
-      this.openControls();
+      this.showBanner();
       return true;
     }
     const color = colorOf(e);
