@@ -42,6 +42,8 @@ export class SettingsScreen extends Screen {
     this.listEl = h('div', { class: 'settings-list scroll-y nav-group' });
     this.settingsLayout = h('div', { class: 'settings-layout' }, [this.listEl]);
     this.epgProgressState = null;
+    this.epgStatusCache = [];
+    this.epgStatusLoading = true;
     this.phoneSetupStatus = h('span', { class: 'phone-setup-inline-status' }, 'Подключение…');
     this.phoneSetupQr = h('div', { class: 'phone-setup-inline' }, [this.phoneSetupStatus]);
     this.phoneSetupAside = h('aside', { class: 'phone-setup-aside' }, [
@@ -53,6 +55,7 @@ export class SettingsScreen extends Screen {
       this.epgProgressState = progress;
       if (this.section === 'settings') this.render();
     });
+    this.loadEpgStatus();
     this.el.appendChild(h('header', { class: 'page-header settings-header' }, [
       h('div', { class: 'page-heading' }, [h('h1', { class: 'page-title' }, 'Настройки')]),
     ]));
@@ -63,6 +66,49 @@ export class SettingsScreen extends Screen {
   mount() {
     this.render();
     this.openPhoneSetup();
+  }
+
+  async loadEpgStatus() {
+    try {
+      this.epgStatusCache = await getEpgStatus();
+    } catch (error) {
+      this.epgStatusCache = [];
+    }
+    this.epgStatusLoading = false;
+    if (this.section === 'settings') this.render();
+  }
+
+  async refreshProgramGuide() {
+    const enabled = this.epgStatusCache.filter((source) => source.enabled !== false);
+    if (!enabled.length) {
+      toast('Нет включённых источников телепрограммы', 'error');
+      return;
+    }
+    toast('Загружаю телепрограмму из сети…');
+    try {
+      const results = [];
+      for (const source of enabled) {
+        try {
+          const result = await refreshEpgSource(source.id);
+          results.push({ source, result, ok: true });
+        } catch (error) {
+          results.push({ source, ok: false, error: error.message || String(error) });
+        }
+      }
+      await refreshCatalogEpgMatches();
+      await this.loadEpgStatus();
+      const ok = results.filter((item) => item.ok);
+      const failed = results.filter((item) => !item.ok);
+      if (ok.length) {
+        const channels = ok.reduce((sum, item) => sum + Number(item.result.channels || 0), 0);
+        const programmes = ok.reduce((sum, item) => sum + Number(item.result.programmes || 0), 0);
+        toast('Телепрограмма загружена: ' + channels + ' каналов, ' + programmes + ' передач');
+      }
+      if (failed.length) toast('Ошибка загрузки: ' + failed.map((item) => item.source.name + ' — ' + item.error).join('; '), 'error');
+    } catch (error) {
+      toast('Не удалось обновить телепрограмму: ' + (error.message || error), 'error');
+    }
+    this.render();
   }
 
   onShow() {
@@ -445,6 +491,31 @@ export class SettingsScreen extends Screen {
       this.render();
     }));
 
+    section('Телепрограмма (EPG)');
+    const epgSources = this.epgStatusCache;
+    const epgChannelCount = Object.keys(catalog.epgMatches || {}).length;
+    const epgTotalChannels = catalog.channels.length;
+    const epgStoredChannels = epgSources.reduce((sum, source) => sum + Number(source.channels || 0), 0);
+    const epgStoredProgrammes = epgSources.reduce((sum, source) => sum + Number(source.programmes || 0), 0);
+    const epgActiveProgress = this.epgProgressState;
+    const epgProgressText = epgActiveProgress
+      ? (epgActiveProgress.stage === 'parse' ? 'Обработка XMLTV… ' : 'Загрузка… ')
+        + (epgActiveProgress.bytesProcessed ? formatBytes(epgActiveProgress.bytesProcessed) : '')
+        + (epgActiveProgress.programmes ? ' · ' + epgActiveProgress.programmes + ' передач' : '')
+      : '';
+    items.push(h('p', { class: 'settings-note' },
+      this.epgStatusLoading ? 'Проверяю сохранённую телепрограмму…'
+        : 'Источников: ' + epgSources.length + ' · в базе: ' + epgStoredChannels + ' каналов и ' + epgStoredProgrammes + ' передач. '
+          + 'Сопоставлено с плейлистом: ' + epgChannelCount + ' из ' + epgTotalChannels + ' каналов.'));
+    if (epgActiveProgress) items.push(h('p', { class: 'settings-note' }, epgProgressText));
+    items.push(this.row('epgRefreshNow', 'Скачать / обновить телепрограмму', epgActiveProgress ? 'Загрузка…' : 'ProgramTV · XMLTV.GZ',
+      () => this.refreshProgramGuide(), 'Загрузить http://programtv.ru/xmltv.xml.gz и обработать программу передач.'));
+    items.push(this.row('epgSources', 'Источники и статистика EPG',
+      this.epgStatusLoading ? 'Проверка…' : String(epgSources.length), () => this.manageEpgSources(),
+      epgSources.map((source) => source.name + ': ' + (source.hasData ? source.channels + ' каналов / ' + source.programmes + ' передач' : 'не загружено')).join(' · ') || 'Нет источников'));
+    items.push(this.row('epgMatches', 'Каналы с телепрограммой', epgChannelCount + ' / ' + epgTotalChannels,
+      () => this.editEpgMapping(), 'Нажмите OK, чтобы вручную сопоставить канал плейлиста с XMLTV.'));
+    
     section('Логотипы телеканалов');
     items.push(this.row('iconsRefresh', 'Обновить логотипы сейчас', 'EPG.ONE · только иконки', async () => {
       toast('Загружаю список логотипов…');
