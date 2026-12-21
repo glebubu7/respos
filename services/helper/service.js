@@ -380,8 +380,7 @@ service.register('epgImport', function (message) {
             channelBatch.push({
               id: p.sourceId + '|' + p.generation + '|' + item.id,
               sourceId: p.sourceId, generation: p.generation, channelId: item.id,
-              names: item.names && item.names.length ? item.names : [item.id],
-              icon: item.icon || ''
+              names: item.names && item.names.length ? item.names : [item.id]
             });
           },
           onProgramme: function (item) {
@@ -396,9 +395,6 @@ service.register('epgImport', function (message) {
               sourceId: p.sourceId, generation: p.generation, channelId: item.channel,
               start: start, stop: stop, title: String(item.title || '').slice(0, 300)
             };
-            if (item.description) record.description = String(item.description).slice(0, 1000);
-            if (item.categories && item.categories.length) record.categories = [String(item.categories[0]).slice(0, 120)];
-            if (item.icon) record.icon = String(item.icon).slice(0, 500);
             programmeBatch.push(record);
           }
         });
