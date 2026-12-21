@@ -614,7 +614,7 @@ export class PlayerScreen extends Screen {
       h('div', { class: 'banner-name' }, ch.n),
       meta ? h('div', { class: 'banner-meta' }, meta) : null,
       h('div', { class: 'banner-badges' }, badges),
-      h('div', { class: 'banner-hint' }, 'OK menu · ▲▼ channels · Green favourite · Blue stats · Back to list'),
+      h('div', { class: 'banner-hint' }, 'OK · ▲▼ каналы · Green избранное · Blue статистика'),
     ]));
     this.bannerEl.classList.add('visible');
     this.updateBannerEpg(ch);
@@ -631,24 +631,31 @@ export class PlayerScreen extends Screen {
     if (!match || !match.channelId) return;
     let windowData = null;
     try {
-      windowData = await getEpgWindow(match.channelId, channel.n, Date.now(), 0);
+      windowData = await getEpgWindow(match.channelId, channel.n, Date.now(), 1);
     } catch (error) {
       return;
     }
     if (requestId !== this.epgBannerRequest || this.channel() !== channel || !this.bannerEl.classList.contains('visible')) return;
-    const programme = windowData && windowData.current;
-    if (!programme) return;
-    const start = new Date(programme.start);
-    const stop = new Date(programme.stop);
+    const current = windowData && windowData.current;
+    const next = windowData && windowData.next && windowData.next[0];
+    if (!current && !next) return;
     const format = (date) => String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
     const now = Date.now();
-    const progress = Math.max(0, Math.min(100, ((now - programme.start) / Math.max(1, programme.stop - programme.start)) * 100));
-    target.appendChild(h('div', { class: 'banner-epg-label' }, 'СЕЙЧАС В ЭФИРЕ'));
-    target.appendChild(h('div', { class: 'banner-epg-title' }, programme.title || 'Без названия'));
-    target.appendChild(h('div', { class: 'banner-epg-time' }, format(start) + ' – ' + format(stop)));
-    target.appendChild(h('div', { class: 'banner-epg-progress' }, h('div', {
-      class: 'banner-epg-progress-value', style: { width: progress + '%' },
-    })));
+    if (current) {
+      const start = new Date(current.start);
+      const stop = new Date(current.stop);
+      const progress = Math.max(0, Math.min(100, ((now - current.start) / Math.max(1, current.stop - current.start)) * 100));
+      target.appendChild(h('div', { class: 'banner-epg-label' }, 'СЕЙЧАС'));
+      target.appendChild(h('div', { class: 'banner-epg-title' }, current.title || 'Без названия'));
+      target.appendChild(h('div', { class: 'banner-epg-time' }, format(start) + ' – ' + format(stop)));
+      target.appendChild(h('div', { class: 'banner-epg-progress' }, h('div', {
+        class: 'banner-epg-progress-value', style: { width: progress + '%' },
+      })));
+    }
+    if (next) {
+      target.appendChild(h('div', { class: 'banner-epg-next-label' }, 'ДАЛЕЕ · ' + format(new Date(next.start))));
+      target.appendChild(h('div', { class: 'banner-epg-next-title' }, next.title || 'Без названия'));
+    }
   }
 
   /** Statistics overlay (Blue): resolution, stream, buffer, dropped frames. */
