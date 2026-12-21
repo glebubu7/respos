@@ -39,7 +39,7 @@ test('playlist EPG discovery is disabled and does not add sources', () => {
   ]);
 
   assert.equal(list.length, 1);
-  assert.equal(list[0].url, 'http://programtv.ru/xmltv.xml.gz');
+  assert.equal(list[0].url, 'https://ip-tv.dev/epg/epg-lite.xml');
   assert.equal(epg.listEpgSources().length, 1);
 });
 
