@@ -17,7 +17,18 @@ function load() {
   return [];
 }
 
-let sources = load();
+const DEFAULT_SOURCE = {
+  id: 'epg-programtv-default', kind: 'manual', builtin: true,
+  name: 'ProgramTV', url: 'http://programtv.ru/xmltv.xml.gz', enabled: true,
+};
+
+function withDefaultSource(list) {
+  const next = Array.isArray(list) ? list.slice() : [];
+  if (!next.some((item) => item && item.url === DEFAULT_SOURCE.url)) next.unshift({ ...DEFAULT_SOURCE });
+  return next;
+}
+
+let sources = withDefaultSource(load());
 let sequence = 0;
 const listeners = [];
 
@@ -122,6 +133,7 @@ export function setEpgSourceEnabled(id, enabled) {
 
 export function removeEpgSource(id) {
   const before = sources.length;
+  if (sources.some((item) => item.id === id && item.builtin)) return false;
   sources = sources.filter((item) => item.id !== id);
   if (sources.length === before) return false;
   save();
@@ -129,6 +141,6 @@ export function removeEpgSource(id) {
 }
 
 export function resetEpgSources() {
-  sources = [];
+  sources = [{ ...DEFAULT_SOURCE }];
   save();
 }
