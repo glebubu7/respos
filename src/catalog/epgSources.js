@@ -19,7 +19,7 @@ function load() {
 
 const DEFAULT_SOURCE = {
   id: 'epg-programtv-default', kind: 'manual', builtin: true,
-  name: 'ProgramTV', url: 'http://programtv.ru/xmltv.xml.gz', enabled: true,
+  name: 'IP-TV EPG Lite', url: 'https://ip-tv.dev/epg/epg-lite.xml', enabled: true,
 };
 
 function withDefaultSource(list) {
