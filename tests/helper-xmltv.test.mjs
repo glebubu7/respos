@@ -20,10 +20,10 @@ test('helper XMLTV parser accepts fragmented XML and split entities', () => {
   const counts = parser.finish();
   assert.deepEqual(counts, { channels: 1, programmes: 1 });
   assert.equal(channels[0].names[0], 'Первый & второй');
-  assert.equal(channels[0].icon, 'https://example.test/logo.png');
+  assert.equal(Object.prototype.hasOwnProperty.call(channels[0], 'icon'), false);
   assert.equal(programmes[0].title, 'Новости & погода');
-  assert.equal(programmes[0].description, 'Описание');
-  assert.equal(programmes[0].categories[0], 'Новости');
+  assert.equal(Object.prototype.hasOwnProperty.call(programmes[0], 'description'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(programmes[0], 'categories'), false);
 });
 
 test('helper XMLTV parser rejects incomplete documents before activation', () => {
