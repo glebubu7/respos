@@ -24,7 +24,14 @@ const DEFAULT_SOURCE = {
 
 function withDefaultSource(list) {
   const next = Array.isArray(list) ? list.slice() : [];
-  if (!next.some((item) => item && item.url === DEFAULT_SOURCE.url)) next.unshift({ ...DEFAULT_SOURCE });
+  const builtin = next.find((item) => item && item.builtin);
+  if (builtin) {
+    builtin.name = DEFAULT_SOURCE.name;
+    builtin.url = DEFAULT_SOURCE.url;
+    builtin.enabled = true;
+  } else {
+    next.unshift({ ...DEFAULT_SOURCE });
+  }
   return next;
 }
 
