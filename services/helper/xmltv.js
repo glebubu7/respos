@@ -101,6 +101,7 @@ XmltvParser.prototype.addText = function (value, cdata) {
     return;
   }
   if (this.field) {
+    if (this.field.discard) return;
     this.field.value += cdata ? value : decodeXml(value);
     if (this.field.value.length > 262144) throw new Error('XMLTV text field is too large');
   } else if (value.trim()) {
@@ -239,10 +240,11 @@ XmltvParser.prototype.processTag = function (raw) {
     };
   } else if (this.current) {
     allowed = this.current.type === 'channel'
-      ? ['display-name']
-      : ['title'];
+      ? ['display-name', 'icon']
+      : ['title', 'desc', 'category'];
     if (allowed.indexOf(name) >= 0 && this.stack[this.stack.length - 1] === this.current.type) {
-      this.field = { name: name, value: '', attrs: attrs };
+      this.field = { name: name, value: '', attrs: attrs,
+        discard: name !== 'display-name' && name !== 'title' };
     }
   }
   this.stack.push(name);
