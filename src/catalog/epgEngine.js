@@ -29,7 +29,7 @@ const MAX_STORED_BYTES = FILE_STORAGE_AVAILABLE ? 128 * 1024 * 1024 : 8 * 1024 *
 const EPG_PAST_WINDOW_MS = FILE_STORAGE_AVAILABLE ? 24 * 60 * 60 * 1000 : 6 * 60 * 60 * 1000;
 const EPG_FUTURE_WINDOW_MS = FILE_STORAGE_AVAILABLE ? 7 * 24 * 60 * 60 * 1000 : 48 * 60 * 60 * 1000;
 const MAX_TITLE_LENGTH = FILE_STORAGE_AVAILABLE ? 300 : 180;
-const MAX_DESCRIPTION_LENGTH = FILE_STORAGE_AVAILABLE ? 1000 : 300;
+const MAX_DESCRIPTION_LENGTH = 0;
 let generationSequence = 0;
 const sourceErrors = Object.create(null);
 const epgProgressListeners = [];
@@ -389,7 +389,6 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
         generation,
         channelId: id,
         names: names.length ? names : [id],
-        icon: item.icon || '',
       };
       accountRecord(record);
       channels.push(record);
@@ -405,7 +404,6 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
 
       if (programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes (limit: ' + MAX_PROGRAMMES + ').');
       const title = String(item.title || '').slice(0, MAX_TITLE_LENGTH);
-      const description = String(item.description || '').slice(0, MAX_DESCRIPTION_LENGTH);
       const record = {
         start,
         stop,
@@ -417,10 +415,6 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
       };
       // Omit empty/optional fields instead of storing redundant empty strings
       // and arrays on every programme record.
-      if (description) record.description = description;
-      if (item.category) record.categories = [String(item.category).slice(0, 120)];
-      if (item.icon) record.icon = String(item.icon).slice(0, 500);
-      if (item.catchupId) record.catchupId = item.catchupId;
       accountRecord(record);
       programmes.push(record);
     },
