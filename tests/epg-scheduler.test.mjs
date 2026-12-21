@@ -28,6 +28,7 @@ test('disabled sources are skipped by forced refresh', async () => {
   const source = sources.addEpgSource('Guide', 'https://guide.example/epg.xml');
   sources.setEpgSourceEnabled(source.id, false);
   sources.setEpgSourceEnabled('epg-programtv-default', false);
+  sources.setEpgSourceEnabled(source.id, false);
   const result = await scheduler.refreshAllEpgSources();
   assert.deepEqual(result, []);
 });
