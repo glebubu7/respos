@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   applyChannelEpgOffset,
   channelEpgOffsetMinutes,
+  channelEpgBaseName,
+  sameEpgProgrammeSchedule,
 } from '../src/catalog/epgTime.js';
 
 test('reads a trailing regional offset from channel names', () => {
@@ -12,6 +14,8 @@ test('reads a trailing regional offset from channel names', () => {
   assert.equal(channelEpgOffsetMinutes('НТВ   +2'), 120);
   assert.equal(channelEpgOffsetMinutes('НТВ\t+2'), 120);
   assert.equal(channelEpgOffsetMinutes('НТВ HD +4'), 240);
+  assert.equal(channelEpgOffsetMinutes('Россия 1 +2 HD'), 120);
+  assert.equal(channelEpgBaseName('Россия 1 +2 HD'), 'Россия 1');
 });
 
 test('treats any trailing plus-number as an offset', () => {
@@ -37,4 +41,11 @@ test('detects identical programme schedules before applying a shared-feed offset
   assert.equal(sameEpgProgrammeSchedule(base, base.map((item) => ({ ...item }))), true);
   assert.equal(sameEpgProgrammeSchedule(base, [{ ...base[0] }, { ...base[1], title: 'Other' }]), false);
   assert.equal(sameEpgProgrammeSchedule(base, [{ ...base[0] }, { ...base[1], start: 3200 }]), false);
+});
+
+test('compares programme feeds before applying regional offsets', () => {
+  const base = [{ start: 1, stop: 2, title: 'Новости' }, { start: 2, stop: 3, title: 'Фильм' }];
+  assert.equal(sameEpgProgrammeSchedule(base, base.map((item) => ({ ...item }))), true);
+  assert.equal(sameEpgProgrammeSchedule(base, [{ ...base[0] }, { ...base[1], start: 4 }]), false);
+  assert.equal(sameEpgProgrammeSchedule(base, [{ ...base[0] }, { ...base[1], title: 'Другое' }]), false);
 });
