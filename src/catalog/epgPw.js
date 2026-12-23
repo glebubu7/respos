@@ -183,23 +183,36 @@ export async function getEpgPwWindow(channel, now, futureCount) {
 
   const dateKey = localDateKey(now || Date.now());
   if (channelId) {
-    programmes = await fetchDay(channelId, dateKey);
+    const ownChannelId = channelId;
+    let ownFeedError = null;
+    try {
+      programmes = await fetchDay(ownChannelId, dateKey);
+    } catch (error) {
+      ownFeedError = error;
+      programmes = [];
+    }
     if (regionalOffset) {
       const baseName = channelEpgBaseName(channelName);
       const baseRow = directoryRowForName(baseName, rows);
-      if (baseRow && String(baseRow.id) !== channelId) {
+      if (baseRow && String(baseRow.id) !== ownChannelId) {
         try {
           const baseProgrammes = await fetchDay(String(baseRow.id), dateKey);
-          if (sameEpgProgrammeSchedule(programmes, baseProgrammes)) {
+          if (!programmes.length || sameEpgProgrammeSchedule(programmes, baseProgrammes)) {
             programmes = baseProgrammes;
+            channelId = String(baseRow.id);
             offsetMinutes = regionalOffset;
-            scheduleMode = 'shared-base-offset';
+            scheduleMode = ownFeedError ? 'base-id-offset-own-feed-unavailable' : 'shared-base-offset';
           }
         } catch (error) {
-          // Keep the dedicated channel schedule when base comparison is unavailable.
+          if (ownFeedError) throw ownFeedError;
+          // A working dedicated regional feed remains preferable to a failed base comparison.
           scheduleMode = 'own-id-base-check-failed';
         }
       }
+    }
+    if (!programmes.length) {
+      if (ownFeedError) throw ownFeedError;
+      return null;
     }
   } else {
     // A regional stream may be absent from the directory while its base channel exists.

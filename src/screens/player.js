@@ -37,7 +37,7 @@ import { initials, qualityLabel } from '../ui/channelGrid.js';
 import {
   describeStream, hostOf, isFav, lastPlayed, showChannelInfo, toggleFav,
 } from '../ui/channelActions.js';
-import { chooseOption, toast } from '../ui/overlay.js';
+import { chooseOption, toast, openModal } from '../ui/overlay.js';
 
 /** How long the channel banner stays up (ms). */
 const BANNER_MS = 12000;
@@ -768,6 +768,7 @@ export class PlayerScreen extends Screen {
     }
     if (requestId !== this.epgRequest || !this.popControls) return;
 
+    this.epgWindowData = windowData;
     const footer = h('div', { class: 'epg-footer' });
     const items = [];
     if (windowData && windowData.current) items.push({ programme: windowData.current, kind: 'current', label: 'СЕЙЧАС' });
@@ -807,6 +808,36 @@ export class PlayerScreen extends Screen {
     const old = this.controlsEl.querySelector('.epg-footer');
     if (old) old.parentNode.replaceChild(footer, old);
     else this.controlsEl.appendChild(footer);
+  }
+
+  /** Opens the complete EPG description for the nearest upcoming programme. */
+  showUpcomingProgrammeDetails() {
+    const windowData = this.epgWindowData;
+    const programme = windowData && Array.isArray(windowData.next) ? windowData.next[0] : null;
+    if (!programme) {
+      toast('Информация о следующем эфире пока недоступна');
+      return;
+    }
+    const start = new Date(programme.start);
+    const stop = new Date(programme.stop);
+    const format = (value) => String(value.getHours()).padStart(2, '0') + ':' + String(value.getMinutes()).padStart(2, '0');
+    const duration = Math.max(0, Math.round((programme.stop - programme.start) / 60000));
+    const description = String(programme.description || programme.desc || programme.summary || '').trim();
+    const channel = this.channel();
+    const panel = h('div', { class: 'dialog-panel epg-detail-panel' }, [
+      h('div', { class: 'epg-detail-kicker' }, 'СЛЕДУЮЩИЙ ЭФИР'),
+      h('h2', { class: 'dialog-title' }, programme.title || 'Без названия'),
+      h('div', { class: 'epg-detail-meta' }, [
+        h('span', null, channel ? channel.n : ''),
+        h('span', null, format(start) + ' – ' + format(stop)),
+        h('span', null, duration + ' мин.'),
+      ]),
+      h('div', { class: 'epg-detail-description' }, description || 'Описание передачи не предоставлено источником телепрограммы.'),
+      h('div', { class: 'dialog-actions' }, [
+        h('div', { class: 'button primary focusable', 'data-autofocus': true, onSelect: () => close() }, 'Закрыть'),
+      ]),
+    ]);
+    const close = openModal(panel);
   }
 
   /** Bottom menu (OK): favourite, stream choice, statistics, details. */
@@ -856,6 +887,10 @@ export class PlayerScreen extends Screen {
         this.closeControls();
       },
     }, [icon('info'), this.showStats ? 'Hide statistics' : 'Statistics']));
+    buttons.push(h('div', {
+      class: 'button focusable',
+      onSelect: () => this.showUpcomingProgrammeDetails(),
+    }, [icon('calendar'), 'Информация о следующем эфире']));
     buttons.push(h('div', {
       class: 'button ghost focusable',
       onSelect: () => {

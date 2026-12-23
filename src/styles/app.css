@@ -1775,3 +1775,91 @@ body.no-sidebar .content {
   margin-top: 0.75rem;
   text-align: center;
 }
+
+
+/* Build 038: compact player EPG banner and readable programme details. */
+.banner {
+  padding: 1rem 1.25rem;
+  border-radius: .75rem;
+}
+.banner-logo {
+  width: 7rem;
+  height: 3.94rem;
+  margin-right: 1rem;
+}
+.banner-text { flex-basis: 22%; }
+.banner-name { font-size: 1.9rem; }
+.banner-meta { font-size: .9rem; }
+.banner-hint { margin-top: .3rem; font-size: .85rem; }
+.banner-epg {
+  gap: .45rem;
+  margin-left: .85rem;
+  padding-left: .85rem;
+}
+.banner-epg-section {
+  padding: .4rem .55rem;
+  border-radius: .4rem;
+}
+.banner-epg-label {
+  margin-bottom: 0;
+  padding: .12rem .35rem;
+  font-size: .78rem;
+}
+.banner-epg-title {
+  margin-top: .2rem;
+  font-size: 1.25rem;
+  line-height: 1.15;
+  -webkit-line-clamp: 2;
+}
+.banner-epg-time {
+  margin-top: .2rem;
+  font-size: .88rem;
+}
+.banner-epg-progress { margin-top: .3rem; height: .16rem; }
+.epg-footer {
+  min-height: 6.5rem;
+  padding: .55rem;
+  border-radius: .65rem;
+}
+.epg-programme {
+  margin-right: .4rem;
+  padding: .35rem .55rem .7rem;
+}
+.epg-programme-label { font-size: .72rem; }
+.epg-programme-time { margin-top: .1rem; font-size: .82rem; }
+.epg-programme-title { margin-top: .18rem; font-size: 1.05rem; line-height: 1.15; }
+.epg-progress { left: .55rem; right: .55rem; bottom: .3rem; height: .15rem; }
+.epg-detail-panel {
+  display: flex;
+  flex-direction: column;
+  width: 58rem;
+  max-height: calc(100vh - 5rem);
+  overflow: hidden;
+}
+.epg-detail-kicker {
+  margin-bottom: .5rem;
+  color: var(--signal);
+  font-size: .95rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+.epg-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem 1.5rem;
+  margin-top: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+.epg-detail-description {
+  min-height: 4rem;
+  margin-top: 1.25rem;
+  overflow-y: auto;
+  color: var(--text);
+  font-size: 1.2rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.epg-detail-panel .dialog-actions { flex-shrink: 0; }
