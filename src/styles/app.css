@@ -1074,12 +1074,23 @@ body.no-sidebar .content {
   margin-right: 2rem;
 }
 .banner-epg {
-  flex: 0 1 34%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem;
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: 34%;
-  margin-right: 2rem;
-  padding-right: 1.5rem;
-  border-right: 1px solid rgba(255, 255, 255, 0.18);
+  margin-left: 2rem;
+  padding-left: 2rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
+}
+.banner-epg-section {
+  min-width: 0;
+}
+.banner-epg-empty {
+  margin-top: 0.45rem;
+  color: var(--muted);
+  font-size: 1.05rem;
 }
 .banner-epg-label {
   color: var(--signal);
@@ -1117,7 +1128,7 @@ body.no-sidebar .content {
 }
 .banner-text {
   min-width: 0;
-  flex: 1;
+  flex: 0 1 30%;
 }
 .banner-position {
   color: var(--signal);
