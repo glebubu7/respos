@@ -36,6 +36,9 @@ function copyStatic() {
   for (const f of ['index.html', 'appinfo.json']) cpSync(f, `dist/${f}`);
   // assets/icons/source holds the editable originals; only generated sizes ship.
   cpSync('assets/icons', 'dist/icons', { recursive: true, filter: (src) => !/[\\/]source([\\/]|$)/.test(src) });
+  // Bundled epg.pw channel-name to numeric-ID directory.
+  mkdirSync('dist/data', { recursive: true });
+  cpSync('src/data/epg-channel-directory.json', 'dist/data/epg-channel-directory.json');
 }
 
 /** esbuild plugin that re-copies static files after every (re)build. */
