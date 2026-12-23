@@ -38,20 +38,41 @@ async function loadDirectory() {
   return directoryPromise;
 }
 
-/** Returns an ID only for one unique exact normalised channel-name match. */
-export async function findEpgPwChannelId(channel) {
+/** Reports directory loading and deterministic channel-ID matching for the player banner. */
+export async function inspectEpgPwChannel(channel) {
   const names = [channel && channel.n, channel && channel.t]
     .map(fold).filter(Boolean);
-  if (!names.length) return '';
-  const rows = await loadDirectory();
-  const matches = Object.create(null);
-  for (const row of rows) {
-    const aliases = [row.name].concat(Array.isArray(row.names) ? row.names : []);
-    const keys = aliases.map(fold).filter(Boolean);
-    if (names.some((name) => keys.indexOf(name) >= 0)) matches[String(row.id)] = true;
+  try {
+    const rows = await loadDirectory();
+    if (!names.length) return { directoryLoaded: true, directoryCount: rows.length, channelId: '', matchCount: 0 };
+    const matches = Object.create(null);
+    for (const row of rows) {
+      const aliases = [row.name].concat(Array.isArray(row.names) ? row.names : []);
+      const keys = aliases.map(fold).filter(Boolean);
+      if (names.some((name) => keys.indexOf(name) >= 0)) matches[String(row.id)] = true;
+    }
+    const ids = Object.keys(matches);
+    return {
+      directoryLoaded: true,
+      directoryCount: rows.length,
+      channelId: ids.length === 1 ? ids[0] : '',
+      matchCount: ids.length,
+    };
+  } catch (error) {
+    return {
+      directoryLoaded: false,
+      directoryCount: 0,
+      channelId: '',
+      matchCount: 0,
+      error: error && error.message ? error.message : String(error),
+    };
   }
-  const ids = Object.keys(matches);
-  return ids.length === 1 ? ids[0] : '';
+}
+
+/** Returns an ID only for one unique exact normalised channel-name match. */
+export async function findEpgPwChannelId(channel) {
+  const status = await inspectEpgPwChannel(channel);
+  return status.channelId;
 }
 
 function localDateKey(now) {
@@ -147,5 +168,7 @@ export async function getEpgPwWindow(channel, now, futureCount) {
   const channelId = await findEpgPwChannelId(channel);
   if (!channelId) return null;
   const programmes = await fetchDay(channelId, localDateKey(now || Date.now()));
-  return programmeWindow(programmes, channel.n, now || Date.now(), futureCount === undefined ? 1 : futureCount);
+  const result = programmeWindow(programmes, channel.n, now || Date.now(), futureCount === undefined ? 1 : futureCount);
+  result.epgPwStatus = { channelId, apiLoaded: true, programmeCount: programmes.length };
+  return result;
 }
