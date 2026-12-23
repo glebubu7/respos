@@ -7,7 +7,6 @@
  */
 import {
   applyChannelEpgOffset,
-  channelEpgOffsetMinutes,
 } from './epgTime.js';
 
 /**
@@ -17,8 +16,8 @@ import {
  * @param {string} channelName
  * @returns {Object}
  */
-export function programmeForChannel(programme, channelName) {
-  const offsetMinutes = channelEpgOffsetMinutes(channelName);
+export function programmeForChannel(programme, channelName, offsetOverride) {
+  const offsetMinutes = Number.isFinite(Number(offsetOverride)) ? Number(offsetOverride) : 0;
   return {
     ...programme,
     start: applyChannelEpgOffset(programme.start, offsetMinutes),
@@ -41,12 +40,12 @@ export function programmeForChannel(programme, channelName) {
  * @param {number} [futureCount]
  * @returns {{previous: Object|null, current: Object|null, next: Object[], offsetMinutes: number}}
  */
-export function programmeWindow(programmes, channelName, now, futureCount) {
+export function programmeWindow(programmes, channelName, now, futureCount, offsetOverride) {
   const timestamp = Number.isFinite(Number(now)) ? Number(now) : Date.now();
   const count = Number.isFinite(Number(futureCount))
     ? Math.max(0, Math.min(10, Math.floor(Number(futureCount))))
     : 3;
-  const offsetMinutes = channelEpgOffsetMinutes(channelName);
+  const offsetMinutes = Number.isFinite(Number(offsetOverride)) ? Number(offsetOverride) : 0;
   const sorted = (Array.isArray(programmes) ? programmes : [])
     .filter((item) => item && Number.isFinite(Number(item.start))
       && Number.isFinite(Number(item.stop)) && Number(item.stop) > Number(item.start))
@@ -88,11 +87,11 @@ export function programmeWindow(programmes, channelName, now, futureCount) {
  * @param {number} to
  * @returns {Object[]}
  */
-export function programmesInRange(programmes, channelName, from, to) {
+export function programmesInRange(programmes, channelName, from, to, offsetOverride) {
   const start = Number(from);
   const end = Number(to);
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
-  const offsetMinutes = channelEpgOffsetMinutes(channelName);
+  const offsetMinutes = Number.isFinite(Number(offsetOverride)) ? Number(offsetOverride) : 0;
   return (Array.isArray(programmes) ? programmes : [])
     .filter((item) => item && Number.isFinite(Number(item.start))
       && Number.isFinite(Number(item.stop)) && Number(item.stop) > Number(item.start))
