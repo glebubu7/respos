@@ -70,7 +70,8 @@ function parseProgrammes(payload, channelId) {
     const stop = item.end_date ? Date.parse(item.end_date) : NaN;
     if (!Number.isFinite(start)) return;
     const next = payload.epg_list[index + 1];
-    const end = Number.isFinite(stop) ? stop : (next ? Date.parse(next.start_date) : NaN);
+    const end = Number.isFinite(stop) ? stop : (next ? Date.parse(next.start_date)
+      : (payload.end_date ? Date.parse(String(payload.end_date) + 'T00:00:00+00:00') : NaN));
     if (!Number.isFinite(end) || end <= start) return;
     rows.push({
       id: String(channelId) + '|' + String(start),
