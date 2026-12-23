@@ -652,14 +652,16 @@ export class PlayerScreen extends Screen {
       const jsonStatus = directory.directoryLoaded ? 'JSON: OK (' + directory.directoryCount + ')' : 'JSON: ОШИБКА';
       const idStatus = directory.channelId ? 'ID: ' + directory.channelId : 'ID: НЕ НАЙДЕН';
       setDebug(jsonStatus + ' · ' + idStatus + ' · API: ожидание');
-      const windowData = await getEpgWindow(match && match.channelId || '', channel.n, Date.now(), 1, channel);
+      const windowData = await getEpgWindow(match && match.channelId || '', channel.n, Date.now(), 2, channel);
       if (requestId !== this.epgBannerRequest || this.channel() !== channel || !this.bannerEl.classList.contains('visible')) return;
       const apiStatus = windowData && windowData.epgPwStatus
         ? (windowData.epgPwStatus.apiLoaded ? 'API: OK (' + windowData.epgPwStatus.programmeCount + ')' : 'API: ОШИБКА')
         : (windowData && (windowData.current || (windowData.next && windowData.next.length)) ? 'XMLTV: OK' : 'API: НЕТ ДАННЫХ');
       setDebug(jsonStatus + ' · ' + idStatus + ' · ' + apiStatus);
       const current = windowData && windowData.current;
-      const next = windowData && windowData.next && windowData.next[0];
+      const upcoming = windowData && Array.isArray(windowData.next) ? windowData.next : [];
+      const next = upcoming[0];
+      const afterNext = upcoming[1];
       const format = (value) => String(value.getHours()).padStart(2, '0') + ':' + String(value.getMinutes()).padStart(2, '0');
       if (current) {
         const start = new Date(current.start);
@@ -687,6 +689,17 @@ export class PlayerScreen extends Screen {
         nextSection.appendChild(h('div', { class: 'banner-epg-label' }, 'ДАЛЕЕ'));
         nextSection.appendChild(h('div', { class: 'banner-epg-empty' }, 'Нет следующей передачи'));
       }
+      const thirdSection = h('div', { class: 'banner-epg-section banner-epg-third' });
+      thirdSection.appendChild(h('div', { class: 'banner-epg-label' }, 'ПОТОМ'));
+      if (afterNext) {
+        thirdSection.appendChild(h('div', { class: 'banner-epg-title' }, afterNext.title || 'Без названия'));
+        thirdSection.appendChild(h('div', { class: 'banner-epg-time' }, 'Начало в ' + format(new Date(afterNext.start))));
+      } else {
+        thirdSection.appendChild(h('div', { class: 'banner-epg-empty' }, 'Нет следующей передачи'));
+      }
+      const existingThird = target.querySelector('.banner-epg-third');
+      if (existingThird) existingThird.parentNode.removeChild(existingThird);
+      target.appendChild(thirdSection);
     } catch (error) {
       if (requestId !== this.epgBannerRequest || this.channel() !== channel) return;
       currentSection.innerHTML = '';
@@ -749,7 +762,7 @@ export class PlayerScreen extends Screen {
     try {
       // Try XMLTV first, then resolve the channel through the bundled epg.pw
       // name → ID directory even when XMLTV has no match.
-      windowData = await getEpgWindow(match && match.channelId || '', ch.n, Date.now(), 1, ch);
+      windowData = await getEpgWindow(match && match.channelId || '', ch.n, Date.now(), 2, ch);
     } catch (error) {
       // A guide read error must never interrupt live playback.
     }
@@ -760,6 +773,7 @@ export class PlayerScreen extends Screen {
     if (windowData && windowData.current) items.push({ programme: windowData.current, kind: 'current', label: 'СЕЙЧАС' });
     if (windowData && windowData.next) {
       if (windowData.next[0]) items.push({ programme: windowData.next[0], kind: 'next', label: 'ДАЛЕЕ' });
+      if (windowData.next[1]) items.push({ programme: windowData.next[1], kind: 'next-next', label: 'ПОТОМ' });
     }
 
     if (!items.length) {
