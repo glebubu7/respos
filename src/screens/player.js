@@ -628,10 +628,11 @@ export class PlayerScreen extends Screen {
     if (!target) return;
     target.innerHTML = '';
     const match = catalog.epgMatches && catalog.epgMatches[channel.k];
-    if (!match || !match.channelId) return;
     let windowData = null;
     try {
-      windowData = await getEpgWindow(match.channelId, channel.n, Date.now(), 1);
+      // The bundled epg.pw directory can resolve this channel even when
+      // there is no XMLTV mapping.
+      windowData = await getEpgWindow(match && match.channelId || '', channel.n, Date.now(), 1, channel);
     } catch (error) {
       return;
     }
@@ -704,12 +705,12 @@ export class PlayerScreen extends Screen {
     const requestId = ++this.epgRequest;
     const match = catalog.epgMatches && catalog.epgMatches[ch.k];
     let windowData = null;
-    if (match && match.channelId) {
-      try {
-        windowData = await getEpgWindow(match && match.channelId, ch.n, Date.now(), 1, ch);
-      } catch (error) {
-        // A guide read error must never interrupt live playback.
-      }
+    try {
+      // Try XMLTV first, then resolve the channel through the bundled epg.pw
+      // name → ID directory even when XMLTV has no match.
+      windowData = await getEpgWindow(match && match.channelId || '', ch.n, Date.now(), 1, ch);
+    } catch (error) {
+      // A guide read error must never interrupt live playback.
     }
     if (requestId !== this.epgRequest || !this.popControls) return;
 
