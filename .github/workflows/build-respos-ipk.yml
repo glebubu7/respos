@@ -76,7 +76,7 @@ jobs:
           name: Respos — Latest
           target_commitish: ${{ github.sha }}
           files: |
-            out/Respos_1.2.0_build036.ipk
+            out/Respos_1.2.0_build037.ipk
             out/respos.manifest.json
             out/package-info.txt
           fail_on_unmatched_files: true
@@ -87,7 +87,7 @@ jobs:
           body: |
             Автоматическая стабильная сборка Respos.
 
-            IPK: `Respos_1.2.0_build036.ipk`
+            IPK: `Respos_1.2.0_build037.ipk`
             Ветка: `${{ github.ref_name }}`
             Коммит: `${{ github.sha }}`
 
