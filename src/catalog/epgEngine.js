@@ -13,6 +13,8 @@ import { listEpgSources } from './epgSources.js';
 import { programmeWindow, programmesInRange } from './epgQuery.js';
 import { getEpgPwWindow } from './epgPw.js';
 import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
+import { fold } from './model.js';
+import { channelEpgBaseName, channelEpgOffsetMinutes, sameEpgProgrammeSchedule } from './epgTime.js';
 import { hasLunaBus, lunaCall, lunaSubscribe } from '../net/luna.js';
 import {
   beginEpgFileGeneration, writeEpgFileBatch,
@@ -630,10 +632,40 @@ export async function removeEpgSourceData(sourceId) {
   }
 }
 
-/** Convenience query: read a channel's programmes and select its time window. */
+async function resolveXmltvRegionalFeed(channelId, channelName) {
+  const ownProgrammes = await getEpgProgrammes(channelId);
+  const offsetMinutes = channelEpgOffsetMinutes(channelName);
+  if (!offsetMinutes) return { programmes: ownProgrammes, offsetMinutes: 0, scheduleMode: 'own-id' };
+  const baseName = fold(channelEpgBaseName(channelName));
+  if (!baseName) return { programmes: ownProgrammes, offsetMinutes: 0, scheduleMode: 'own-id' };
+  const channelRows = await getEpgChannelList();
+  const baseIds = [];
+  for (const row of channelRows) {
+    if (!row || !row.channelId || String(row.channelId) === String(channelId)) continue;
+    if ((row.names || []).some((name) => fold(name) === baseName)
+      && baseIds.indexOf(String(row.channelId)) < 0) baseIds.push(String(row.channelId));
+  }
+  if (baseIds.length !== 1) return { programmes: ownProgrammes, offsetMinutes: 0, scheduleMode: 'own-id' };
+  try {
+    const baseProgrammes = await getEpgProgrammes(baseIds[0]);
+    if (sameEpgProgrammeSchedule(ownProgrammes, baseProgrammes)) {
+      return { programmes: baseProgrammes, offsetMinutes, scheduleMode: 'shared-base-offset', baseChannelId: baseIds[0] };
+    }
+  } catch (error) {
+    // Never shift a dedicated feed when the comparison cannot be completed.
+  }
+  return { programmes: ownProgrammes, offsetMinutes: 0, scheduleMode: 'own-id' };
+}
+
+/** Choose a dedicated feed or a verified shared base feed. */
 export async function getEpgWindow(channelId, channelName, now, futureCount, channel) {
-  const programmes = await getEpgProgrammes(channelId);
-  const existing = programmeWindow(programmes, channelName, now, futureCount);
+  const resolved = await resolveXmltvRegionalFeed(channelId, channelName);
+  const existing = programmeWindow(resolved.programmes, channelName, now, futureCount, resolved.offsetMinutes);
+  existing.epgFeedStatus = {
+    scheduleMode: resolved.scheduleMode,
+    offsetMinutes: resolved.offsetMinutes,
+    baseChannelId: resolved.baseChannelId || '',
+  };
   if (existing.current || existing.next.length) return existing;
   if (channel) {
     try { return await getEpgPwWindow(channel, now, futureCount); }
@@ -648,10 +680,10 @@ export async function getEpgWindow(channelId, channelName, now, futureCount, cha
   return existing;
 }
 
-/** Convenience query for the full guide interval. */
+/** Full guide interval uses the same regional-feed decision. */
 export async function getEpgRange(channelId, channelName, from, to) {
-  const programmes = await getEpgProgrammes(channelId);
-  return programmesInRange(programmes, channelName, from, to);
+  const resolved = await resolveXmltvRegionalFeed(channelId, channelName);
+  return programmesInRange(resolved.programmes, channelName, from, to, resolved.offsetMinutes);
 }
 
 
