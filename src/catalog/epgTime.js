@@ -23,16 +23,28 @@
  * @param {string} name
  * @returns {number} offset in minutes
  */
-export function channelEpgOffsetMinutes(name) {
-  const text = String(name || '').trim();
-  const match = /\+(\d{1,2})$/.exec(text);
-  if (!match) return 0;
+export function channelEpgBaseName(name) {
+  const text = String(name || '').trim().replace(/\\s+(?:HD|SD|UHD|FHD|4K)$/i, '');
+  return text.replace(/\\s*\\+\\s*\\d{1,2}$/, '').trim();
+}
 
+export function channelEpgOffsetMinutes(name) {
+  const text = String(name || '').trim().replace(/\\s+(?:HD|SD|UHD|FHD|4K)$/i, '');
+  const match = /\\+\\s*(\\d{1,2})$/.exec(text);
+  if (!match) return 0;
   const hours = Number(match[1]);
-  // Real-world broadcast zones are within this range. Ignore malformed
-  // suffixes rather than shifting a channel by an accidental huge amount.
   if (!Number.isFinite(hours) || hours < 0 || hours > 14) return 0;
   return hours * 60;
+}
+
+/** True only when two channel IDs expose the same ordered programme feed. */
+export function sameEpgProgrammeSchedule(left, right) {
+  if (!Array.isArray(left) || !Array.isArray(right) || !left.length || left.length !== right.length) return false;
+  return left.every((item, index) => {
+    const other = right[index];
+    return item.start === other.start && item.stop === other.stop
+      && String(item.title || '').trim().toLowerCase() === String(other.title || '').trim().toLowerCase();
+  });
 }
 
 /**
