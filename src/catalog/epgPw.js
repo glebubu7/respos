@@ -6,7 +6,7 @@
  * cached per channel/day in IndexedDB (never in localStorage).
  */
 import { openDb } from '../store/db.js';
-import directoryData from '../data/epg-channel.json';
+import directoryData from '../data/epg-channel.json' with { type: 'json' };
 import { programmeWindow } from './epgQuery.js';
 
 const API_URL = 'https://epg.pw/api/epg.json';
