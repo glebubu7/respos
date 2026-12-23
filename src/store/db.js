@@ -5,7 +5,7 @@ const DB_NAME = 'respos';
 // Version 6 databases already exist on some installations. Never request a
 // lower version: that causes VersionError before onupgradeneeded can run.
 // Version 7 performs a non-destructive schema check/upgrade of existing stores.
-const DB_VERSION = 8;
+const DB_VERSION = 9;
 
 /** @type {Promise<IDBDatabase|null>|null} */
 let opening = null;
@@ -82,6 +82,7 @@ export function openDb() {
         if (!epgChannels.indexNames.contains('channelId')) epgChannels.createIndex('channelId', 'channelId');
         if (!db.objectStoreNames.contains('epgMeta')) db.createObjectStore('epgMeta', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('channelIcons')) db.createObjectStore('channelIcons', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('epgPwCache')) db.createObjectStore('epgPwCache', { keyPath: 'id' });
       } catch (error) {
         lastOpenError = 'IndexedDB schema upgrade failed: ' + (error.message || String(error));
         console.error(lastOpenError, error);
