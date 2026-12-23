@@ -18,10 +18,10 @@ const inFlight = Object.create(null);
 
 function fold(value) {
   return String(value || '').toLowerCase().replace(/ё/g, 'е')
-    .replace(/[\\[\\](){}]/g, ' ')
-    .replace(/\\b(hdr|uhd|4k|8k|fhd|full\\s*hd|hd|sd|h\\.?265|h\\.?264)\\b/gi, ' ')
-    .replace(/\\b(1080p|1080i|720p|576p|480p)\\b/gi, ' ')
-    .replace(/[^a-z0-9а-я\\s]/g, ' ').replace(/\\s+/g, ' ').trim();
+    .replace(/[\[\](){}]/g, ' ')
+    .replace(/\b(hdr|uhd|4k|8k|fhd|full\s*hd|hd|sd|h\.?265|h\.?264)\b/gi, ' ')
+    .replace(/\b(1080p|1080i|720p|576p|480p)\b/gi, ' ')
+    .replace(/[^a-z0-9а-я\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 async function loadDirectory() {
