@@ -30,3 +30,11 @@ test('applies the regional offset in milliseconds without mutating the input', (
     Date.UTC(2026, 11, 17, 12, 0, 0));
   assert.equal(applyChannelEpgOffset(start, 0), start);
 });
+
+test('detects identical programme schedules before applying a shared-feed offset', async () => {
+  const { sameEpgProgrammeSchedule } = await import('../src/catalog/epgPw.js');
+  const base = [{ start: 1000, stop: 2000, title: 'News' }, { start: 2000, stop: 3000, title: 'Film' }];
+  assert.equal(sameEpgProgrammeSchedule(base, base.map((item) => ({ ...item }))), true);
+  assert.equal(sameEpgProgrammeSchedule(base, [{ ...base[0] }, { ...base[1], title: 'Other' }]), false);
+  assert.equal(sameEpgProgrammeSchedule(base, [{ ...base[0] }, { ...base[1], start: 3200 }]), false);
+});
