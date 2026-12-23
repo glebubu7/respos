@@ -9,6 +9,7 @@ import { openDb } from '../store/db.js';
 import { fetchText } from '../net/http.js';
 import directoryData from '../data/epg-channel.json' with { type: 'json' };
 import { programmeWindow } from './epgQuery.js';
+import { channelEpgBaseName, channelEpgOffsetMinutes, sameEpgProgrammeSchedule } from './epgTime.js';
 
 const API_URL = 'https://epg.pw/api/epg.json';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
@@ -165,15 +166,7 @@ function directoryRowForName(name, rows) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-export function sameEpgProgrammeSchedule(left, right) {
-  if (!Array.isArray(left) || !Array.isArray(right) || !left.length || left.length !== right.length) return false;
-  return left.every((item, index) => {
-    const other = right[index];
-    return item.start === other.start && item.stop === other.stop
-      && fold(item.title) === fold(other.title);
-  });
-}
-
+export 
 /** Loads a channel guide without shifting a dedicated regional feed.
  * A regional offset is used only when its API schedule is identical to the
  * base channel schedule, proving that both IDs expose the same feed.
@@ -183,10 +176,7 @@ export async function getEpgPwWindow(channel, now, futureCount) {
   const rows = await loadDirectory();
   const channelName = String(channel.n || channel.t || '');
   const ownRow = directoryRowForName(channel.n, rows) || directoryRowForName(channel.t, rows);
-  const suffix = /\\s*\\+\\s*(\\d{1,2})$/.exec(channelName.trim());
-  const offsetHours = suffix ? Number(suffix[1]) : 0;
-  const regionalOffset = Number.isFinite(offsetHours) && offsetHours >= 1 && offsetHours <= 14
-    ? offsetHours * 60 : 0;
+  const regionalOffset = channelEpgOffsetMinutes(channelName);
   let channelId = ownRow ? String(ownRow.id) : '';
   let programmes = [];
   let offsetMinutes = 0;
@@ -196,7 +186,7 @@ export async function getEpgPwWindow(channel, now, futureCount) {
   if (channelId) {
     programmes = await fetchDay(channelId, dateKey);
     if (regionalOffset) {
-      const baseName = channelName.trim().replace(/\\s*\\+\\s*\\d{1,2}$/, '').trim();
+      const baseName = channelEpgBaseName(channelName);
       const baseRow = directoryRowForName(baseName, rows);
       if (baseRow && String(baseRow.id) !== channelId) {
         try {
