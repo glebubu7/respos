@@ -1143,10 +1143,32 @@ body.no-sidebar .content {
   flex: 0 1 25%;
 }
 .banner-position {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-width: 0;
   color: var(--signal);
   font-family: var(--display);
   font-size: 1.4rem;
   letter-spacing: 0.04em;
+}
+.banner-channel-count {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.banner-epg-debug {
+  min-width: 0;
+  overflow: hidden;
+  color: #ffffff;
+  font-family: var(--body);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .banner-name {
   overflow: hidden;
