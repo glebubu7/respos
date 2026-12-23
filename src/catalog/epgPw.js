@@ -1,0 +1,150 @@
+/**
+ * Per-channel EPG from epg.pw.
+ *
+ * The bundled directory is used only for deterministic name → numeric ID
+ * matching. Programme data is requested on demand for the tuned channel and
+ * cached per channel/day in IndexedDB (never in localStorage).
+ */
+import { openDb } from '../store/db.js';
+import { fetchText } from '../net/http.js';
+import { programmeWindow } from './epgQuery.js';
+
+const DIRECTORY_URL = 'data/epg-channel.json';
+const API_URL = 'https://epg.pw/api/epg.json';
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const MAX_RESPONSE_CHARS = 2 * 1024 * 1024;
+let directoryPromise = null;
+const inFlight = Object.create(null);
+
+function fold(value) {
+  return String(value || '').toLowerCase().replace(/ё/g, 'е')
+    .replace(/[\\[\\](){}]/g, ' ')
+    .replace(/\\b(hdr|uhd|4k|8k|fhd|full\\s*hd|hd|sd|h\\.?265|h\\.?264)\\b/gi, ' ')
+    .replace(/\\b(1080p|1080i|720p|576p|480p)\\b/gi, ' ')
+    .replace(/[^a-z0-9а-я\\s]/g, ' ').replace(/\\s+/g, ' ').trim();
+}
+
+async function loadDirectory() {
+  if (!directoryPromise) {
+    directoryPromise = fetchText(DIRECTORY_URL).then((raw) => {
+      const rows = JSON.parse(raw);
+      if (!Array.isArray(rows)) throw new Error('Справочник epg.pw имеет неверный формат.');
+      return rows;
+    }).catch((error) => {
+      directoryPromise = null;
+      throw error;
+    });
+  }
+  return directoryPromise;
+}
+
+/** Returns an ID only for one unique exact normalised channel-name match. */
+export async function findEpgPwChannelId(channel) {
+  const names = [channel && channel.n, channel && channel.t]
+    .map(fold).filter(Boolean);
+  if (!names.length) return '';
+  const rows = await loadDirectory();
+  const matches = Object.create(null);
+  for (const row of rows) {
+    const aliases = [row.name].concat(Array.isArray(row.names) ? row.names : []);
+    const keys = aliases.map(fold).filter(Boolean);
+    if (names.some((name) => keys.indexOf(name) >= 0)) matches[String(row.id)] = true;
+  }
+  const ids = Object.keys(matches);
+  return ids.length === 1 ? ids[0] : '';
+}
+
+function localDateKey(now) {
+  const d = new Date(now);
+  return String(d.getFullYear()) + String(d.getMonth() + 1).padStart(2, '0')
+    + String(d.getDate()).padStart(2, '0');
+}
+
+function parseProgrammes(payload, channelId) {
+  if (!payload || !Array.isArray(payload.epg_list)) {
+    throw new Error(payload && payload.error_message || 'epg.pw вернул пустую телепрограмму.');
+  }
+  const rows = [];
+  payload.epg_list.forEach((item, index) => {
+    const start = Date.parse(item.start_date);
+    const stop = item.end_date ? Date.parse(item.end_date) : NaN;
+    if (!Number.isFinite(start)) return;
+    const next = payload.epg_list[index + 1];
+    const end = Number.isFinite(stop) ? stop : (next ? Date.parse(next.start_date) : NaN);
+    if (!Number.isFinite(end) || end <= start) return;
+    rows.push({
+      id: String(channelId) + '|' + String(start),
+      channelId: String(channelId),
+      start,
+      stop: end,
+      title: String(item.title || 'Без названия'),
+      description: String(item.desc || ''),
+    });
+  });
+  return rows;
+}
+
+async function readCache(id) {
+  const db = await openDb();
+  if (!db || !db.objectStoreNames.contains('epgPwCache')) return null;
+  return new Promise((resolve) => {
+    let tx;
+    let value = null;
+    try {
+      tx = db.transaction('epgPwCache', 'readonly');
+      const req = tx.objectStore('epgPwCache').get(id);
+      req.onsuccess = () => { value = req.result || null; };
+    } catch (error) { resolve(null); return; }
+    tx.oncomplete = () => resolve(value);
+    tx.onerror = () => resolve(null);
+    tx.onabort = () => resolve(null);
+  });
+}
+
+async function writeCache(record) {
+  const db = await openDb();
+  if (!db || !db.objectStoreNames.contains('epgPwCache')) return false;
+  return new Promise((resolve) => {
+    let tx;
+    try {
+      tx = db.transaction('epgPwCache', 'readwrite');
+      tx.objectStore('epgPwCache').put(record);
+    } catch (error) { resolve(false); return; }
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => resolve(false);
+    tx.onabort = () => resolve(false);
+  });
+}
+
+async function fetchDay(channelId, dateKey) {
+  const cacheId = String(channelId) + '|' + dateKey;
+  const cached = await readCache(cacheId);
+  if (cached && Array.isArray(cached.programmes) && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
+    return cached.programmes;
+  }
+  if (inFlight[cacheId]) return inFlight[cacheId];
+  inFlight[cacheId] = (async () => {
+    const url = API_URL + '?channel_id=' + encodeURIComponent(channelId)
+      + '&date=' + encodeURIComponent(dateKey) + '&timezone=None';
+    // On webOS, prefer the helper service to avoid CORS restrictions.
+    const raw = await fetchText(url, { preferService: true });
+    if (raw.length > MAX_RESPONSE_CHARS) throw new Error('Ответ EPG для канала слишком большой.');
+    const payload = JSON.parse(raw);
+    const programmes = parseProgrammes(payload, channelId);
+    if (!programmes.length) throw new Error('epg.pw не вернул передач для этого канала.');
+    await writeCache({ id: cacheId, channelId: String(channelId), date: dateKey,
+      cachedAt: Date.now(), programmes });
+    return programmes;
+  })();
+  try { return await inFlight[cacheId]; }
+  finally { delete inFlight[cacheId]; }
+}
+
+/** Loads one channel/day and returns current + upcoming programmes. */
+export async function getEpgPwWindow(channel, now, futureCount) {
+  if (!channel) return null;
+  const channelId = await findEpgPwChannelId(channel);
+  if (!channelId) return null;
+  const programmes = await fetchDay(channelId, localDateKey(now || Date.now()));
+  return programmeWindow(programmes, channel.n, now || Date.now(), futureCount === undefined ? 1 : futureCount);
+}
