@@ -706,7 +706,7 @@ export class PlayerScreen extends Screen {
     let windowData = null;
     if (match && match.channelId) {
       try {
-        windowData = await getEpgWindow(match.channelId, ch.n, Date.now(), 3);
+        windowData = await getEpgWindow(match.channelId, ch.n, Date.now(), 1, ch);
       } catch (error) {
         // A guide read error must never interrupt live playback.
       }
