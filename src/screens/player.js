@@ -706,7 +706,7 @@ export class PlayerScreen extends Screen {
     let windowData = null;
     if (match && match.channelId) {
       try {
-        windowData = await getEpgWindow(match.channelId, ch.n, Date.now(), 1, ch);
+        windowData = await getEpgWindow(match && match.channelId, ch.n, Date.now(), 1, ch);
       } catch (error) {
         // A guide read error must never interrupt live playback.
       }
@@ -715,12 +715,9 @@ export class PlayerScreen extends Screen {
 
     const footer = h('div', { class: 'epg-footer' });
     const items = [];
-    if (windowData && windowData.previous) items.push({ programme: windowData.previous, kind: 'previous', label: 'ПРЕДЫДУЩАЯ' });
     if (windowData && windowData.current) items.push({ programme: windowData.current, kind: 'current', label: 'СЕЙЧАС' });
     if (windowData && windowData.next) {
-      windowData.next.forEach((programme, index) => {
-        items.push({ programme, kind: 'next', label: index === 0 ? 'ДАЛЕЕ' : 'ПОЗЖЕ' });
-      });
+      if (windowData.next[0]) items.push({ programme: windowData.next[0], kind: 'next', label: 'ДАЛЕЕ' });
     }
 
     if (!items.length) {
@@ -738,7 +735,6 @@ export class PlayerScreen extends Screen {
           h('div', { class: 'epg-programme-label' }, item.label),
           h('div', { class: 'epg-programme-time' }, time(start) + ' – ' + time(stop)),
           h('div', { class: 'epg-programme-title' }, programme.title || 'Без названия'),
-          programme.description ? h('div', { class: 'epg-programme-desc' }, programme.description) : null,
         ]);
         if (item.kind === 'current') {
           const duration = Math.max(1, programme.stop - programme.start);
