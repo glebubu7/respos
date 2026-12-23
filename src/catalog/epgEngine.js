@@ -11,6 +11,7 @@ import { fetchEpg } from '../net/http.js';
 import { XMLTVStreamParser } from './xmltvStreamParser.ts';
 import { listEpgSources } from './epgSources.js';
 import { programmeWindow, programmesInRange } from './epgQuery.js';
+import { getEpgPwWindow } from './epgPw.js';
 import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
 import { hasLunaBus, lunaCall, lunaSubscribe } from '../net/luna.js';
 import {
@@ -630,9 +631,15 @@ export async function removeEpgSourceData(sourceId) {
 }
 
 /** Convenience query: read a channel's programmes and select its time window. */
-export async function getEpgWindow(channelId, channelName, now, futureCount) {
+export async function getEpgWindow(channelId, channelName, now, futureCount, channel) {
   const programmes = await getEpgProgrammes(channelId);
-  return programmeWindow(programmes, channelName, now, futureCount);
+  const existing = programmeWindow(programmes, channelName, now, futureCount);
+  if (existing.current || existing.next.length) return existing;
+  if (channel) {
+    try { return await getEpgPwWindow(channel, now, futureCount); }
+    catch (error) { console.warn('epg.pw channel guide failed:', error); }
+  }
+  return existing;
 }
 
 /** Convenience query for the full guide interval. */
