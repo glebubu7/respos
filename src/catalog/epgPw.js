@@ -157,13 +157,80 @@ async function fetchDay(channelId, dateKey) {
   finally { delete inFlight[cacheId]; }
 }
 
-/** Loads one channel/day and returns current + upcoming programmes. */
+function directoryRowForName(name, rows) {
+  const key = fold(name);
+  if (!key) return null;
+  const matches = rows.filter((row) => [row.name].concat(Array.isArray(row.names) ? row.names : [])
+    .some((alias) => fold(alias) === key));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+export function sameEpgProgrammeSchedule(left, right) {
+  if (!Array.isArray(left) || !Array.isArray(right) || !left.length || left.length !== right.length) return false;
+  return left.every((item, index) => {
+    const other = right[index];
+    return item.start === other.start && item.stop === other.stop
+      && fold(item.title) === fold(other.title);
+  });
+}
+
+/** Loads a channel guide without shifting a dedicated regional feed.
+ * A regional offset is used only when its API schedule is identical to the
+ * base channel schedule, proving that both IDs expose the same feed.
+ */
 export async function getEpgPwWindow(channel, now, futureCount) {
   if (!channel) return null;
-  const channelId = await findEpgPwChannelId(channel);
-  if (!channelId) return null;
-  const programmes = await fetchDay(channelId, localDateKey(now || Date.now()));
-  const result = programmeWindow(programmes, channel.n, now || Date.now(), futureCount === undefined ? 1 : futureCount);
-  result.epgPwStatus = { channelId, apiLoaded: true, programmeCount: programmes.length };
+  const rows = await loadDirectory();
+  const channelName = String(channel.n || channel.t || '');
+  const ownRow = directoryRowForName(channel.n, rows) || directoryRowForName(channel.t, rows);
+  const suffix = /\\s*\\+\\s*(\\d{1,2})$/.exec(channelName.trim());
+  const offsetHours = suffix ? Number(suffix[1]) : 0;
+  const regionalOffset = Number.isFinite(offsetHours) && offsetHours >= 1 && offsetHours <= 14
+    ? offsetHours * 60 : 0;
+  let channelId = ownRow ? String(ownRow.id) : '';
+  let programmes = [];
+  let offsetMinutes = 0;
+  let scheduleMode = 'own-id';
+
+  const dateKey = localDateKey(now || Date.now());
+  if (channelId) {
+    programmes = await fetchDay(channelId, dateKey);
+    if (regionalOffset) {
+      const baseName = channelName.trim().replace(/\\s*\\+\\s*\\d{1,2}$/, '').trim();
+      const baseRow = directoryRowForName(baseName, rows);
+      if (baseRow && String(baseRow.id) !== channelId) {
+        try {
+          const baseProgrammes = await fetchDay(String(baseRow.id), dateKey);
+          if (sameEpgProgrammeSchedule(programmes, baseProgrammes)) {
+            programmes = baseProgrammes;
+            offsetMinutes = regionalOffset;
+            scheduleMode = 'shared-base-offset';
+          }
+        } catch (error) {
+          // Keep the dedicated channel schedule when base comparison is unavailable.
+          scheduleMode = 'own-id-base-check-failed';
+        }
+      }
+    }
+  } else {
+    // A regional stream may be absent from the directory while its base channel exists.
+    const baseName = channelName.trim().replace(/\\s*\\+\\s*\\d{1,2}$/, '').trim();
+    const baseRow = directoryRowForName(baseName, rows);
+    if (!baseRow) return null;
+    channelId = String(baseRow.id);
+    programmes = await fetchDay(channelId, dateKey);
+    offsetMinutes = regionalOffset;
+    scheduleMode = regionalOffset ? 'base-id-offset' : 'base-id';
+  }
+
+  const result = programmeWindow(programmes, channelName,
+    now || Date.now(), futureCount === undefined ? 1 : futureCount, offsetMinutes);
+  result.epgPwStatus = {
+    channelId,
+    apiLoaded: true,
+    programmeCount: programmes.length,
+    offsetMinutes,
+    scheduleMode,
+  };
   return result;
 }
