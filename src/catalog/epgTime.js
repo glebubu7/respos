@@ -24,13 +24,13 @@
  * @returns {number} offset in minutes
  */
 export function channelEpgBaseName(name) {
-  const text = String(name || '').trim().replace(/\\s+(?:HD|SD|UHD|FHD|4K)$/i, '');
-  return text.replace(/\\s*\\+\\s*\\d{1,2}$/, '').trim();
+  const text = String(name || '').trim().replace(/\s+(?:HD|SD|UHD|FHD|4K)$/i, '');
+  return text.replace(/\s*\+\s*\d{1,2}$/, '').trim();
 }
 
 export function channelEpgOffsetMinutes(name) {
-  const text = String(name || '').trim().replace(/\\s+(?:HD|SD|UHD|FHD|4K)$/i, '');
-  const match = /\\+\\s*(\\d{1,2})$/.exec(text);
+  const text = String(name || '').trim().replace(/\s+(?:HD|SD|UHD|FHD|4K)$/i, '');
+  const match = /\+\s*(\d{1,2})$/.exec(text);
   if (!match) return 0;
   const hours = Number(match[1]);
   if (!Number.isFinite(hours) || hours < 0 || hours > 14) return 0;
