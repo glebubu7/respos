@@ -27,6 +27,7 @@ import { KEY, colorOf, directionOf, isEnter } from '../util/keys.js';
 import { bindLogo } from '../cache/logoCache.js';
 import { catalog, onCatalogChange } from '../catalog/catalog.js';
 import { getEpgWindow } from '../catalog/epgEngine.js';
+import { inspectEpgPwChannel } from '../catalog/epgPw.js';
 import { getSettings } from '../settings.js';
 import { listSources } from '../catalog/sources.js';
 import { getBackupStreams, recordSuccessfulStream } from '../catalog/failover.js';
@@ -608,7 +609,10 @@ export class PlayerScreen extends Screen {
     this.bannerEl.innerHTML = '';
     this.bannerEl.appendChild(this.logoBox(ch, 'banner-logo'));
     this.bannerEl.appendChild(h('div', { class: 'banner-text' }, [
-      h('div', { class: 'banner-position' }, this.list.length > 1 ? `${this.index + 1} / ${this.list.length}` : ''),
+      h('div', { class: 'banner-position' }, [
+        h('span', { class: 'banner-channel-count' }, this.list.length > 1 ? `${this.index + 1} / ${this.list.length}` : ''),
+        h('span', { class: 'banner-epg-debug' }, 'JSON: … · ID: … · API: …'),
+      ]),
       h('div', { class: 'banner-name' }, ch.n),
       meta ? h('div', { class: 'banner-meta' }, meta) : null,
       h('div', { class: 'banner-badges' }, badges),
@@ -638,11 +642,22 @@ export class PlayerScreen extends Screen {
     target.appendChild(currentSection);
     target.appendChild(nextSection);
     const match = catalog.epgMatches && catalog.epgMatches[channel.k];
+    const debug = target.parentNode && target.parentNode.querySelector('.banner-epg-debug');
+    const setDebug = (value) => { if (debug) debug.textContent = value; };
+    setDebug('JSON: загрузка · ID: поиск · API: ожидание');
     try {
-      // XMLTV is preferred; if it has no schedule, resolve the channel name
-      // through data/epg-channel.json and request its epg.pw channel_id.
+      // Inspect the bundled directory independently, then load XMLTV/epg.pw data.
+      const directory = await inspectEpgPwChannel(channel);
+      if (requestId !== this.epgBannerRequest || this.channel() !== channel || !this.bannerEl.classList.contains('visible')) return;
+      const jsonStatus = directory.directoryLoaded ? 'JSON: OK (' + directory.directoryCount + ')' : 'JSON: ОШИБКА';
+      const idStatus = directory.channelId ? 'ID: ' + directory.channelId : 'ID: НЕ НАЙДЕН';
+      setDebug(jsonStatus + ' · ' + idStatus + ' · API: ожидание');
       const windowData = await getEpgWindow(match && match.channelId || '', channel.n, Date.now(), 1, channel);
       if (requestId !== this.epgBannerRequest || this.channel() !== channel || !this.bannerEl.classList.contains('visible')) return;
+      const apiStatus = windowData && windowData.epgPwStatus
+        ? (windowData.epgPwStatus.apiLoaded ? 'API: OK (' + windowData.epgPwStatus.programmeCount + ')' : 'API: ОШИБКА')
+        : (windowData && (windowData.current || (windowData.next && windowData.next.length)) ? 'XMLTV: OK' : 'API: НЕТ ДАННЫХ');
+      setDebug(jsonStatus + ' · ' + idStatus + ' · ' + apiStatus);
       const current = windowData && windowData.current;
       const next = windowData && windowData.next && windowData.next[0];
       const format = (value) => String(value.getHours()).padStart(2, '0') + ':' + String(value.getMinutes()).padStart(2, '0');
@@ -680,6 +695,7 @@ export class PlayerScreen extends Screen {
       nextSection.innerHTML = '';
       nextSection.appendChild(h('div', { class: 'banner-epg-label' }, 'ДАЛЕЕ'));
       nextSection.appendChild(h('div', { class: 'banner-epg-empty' }, 'Проверьте подключение к EPG'));
+      setDebug('JSON/API: ОШИБКА · ' + (error && error.message ? error.message : 'ошибка загрузки'));
       console.warn('Channel banner EPG failed:', error);
     }
   }
