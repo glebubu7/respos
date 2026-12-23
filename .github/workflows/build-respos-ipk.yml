@@ -1,4 +1,4 @@
-name: Build Respos build035 and publish latest release
+name: Build Respos build036 and publish latest release
 # Build029: ProgramTV current/next guide, title and time only
 
 on:
@@ -57,14 +57,14 @@ jobs:
           grep -q 'io.github.glebubu7.respos.service' out/package-info.txt
 
       - name: Add sequential build filename
-        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build035.ipk
+        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build036.ipk
 
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build035-epgpw-channel-directory
+          name: respos-1.2.0-build036-epgpw-channel-directory
           path: |
-            out/Respos_1.2.0_build035.ipk
+            out/Respos_1.2.0_build036.ipk
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
@@ -76,7 +76,7 @@ jobs:
           name: Respos — Latest
           target_commitish: ${{ github.sha }}
           files: |
-            out/Respos_1.2.0_build035.ipk
+            out/Respos_1.2.0_build036.ipk
             out/respos.manifest.json
             out/package-info.txt
           fail_on_unmatched_files: true
@@ -87,7 +87,7 @@ jobs:
           body: |
             Автоматическая стабильная сборка Respos.
 
-            IPK: `Respos_1.2.0_build035.ipk`
+            IPK: `Respos_1.2.0_build036.ipk`
             Ветка: `${{ github.ref_name }}`
             Коммит: `${{ github.sha }}`
 
