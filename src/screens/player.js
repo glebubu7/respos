@@ -607,8 +607,6 @@ export class PlayerScreen extends Screen {
     if (isFav(ch)) badges.push(h('span', { class: 'badge fav' }, '♥ Favourite'));
     this.bannerEl.innerHTML = '';
     this.bannerEl.appendChild(this.logoBox(ch, 'banner-logo'));
-    this.bannerEpgEl = h('div', { class: 'banner-epg' });
-    this.bannerEl.appendChild(this.bannerEpgEl);
     this.bannerEl.appendChild(h('div', { class: 'banner-text' }, [
       h('div', { class: 'banner-position' }, this.list.length > 1 ? `${this.index + 1} / ${this.list.length}` : ''),
       h('div', { class: 'banner-name' }, ch.n),
@@ -616,46 +614,73 @@ export class PlayerScreen extends Screen {
       h('div', { class: 'banner-badges' }, badges),
       h('div', { class: 'banner-hint' }, 'OK · ▲▼ каналы · Green избранное · Blue статистика'),
     ]));
+    this.bannerEpgEl = h('div', { class: 'banner-epg' });
+    this.bannerEl.appendChild(this.bannerEpgEl);
     this.bannerEl.classList.add('visible');
     this.updateBannerEpg(ch);
     this.setTimer('banner', BANNER_MS, () => this.bannerEl.classList.remove('visible'));
   }
 
-  /** Shows the current XMLTV programme beside the channel name. */
+  /** Shows current and next programmes from XMLTV or the epg.pw directory/API. */
   async updateBannerEpg(channel) {
     const requestId = ++this.epgBannerRequest;
     const target = this.bannerEpgEl;
     if (!target) return;
     target.innerHTML = '';
+    const currentSection = h('div', { class: 'banner-epg-section' }, [
+      h('div', { class: 'banner-epg-label' }, 'СЕЙЧАС'),
+      h('div', { class: 'banner-epg-title' }, 'Загрузка телепрограммы…'),
+    ]);
+    const nextSection = h('div', { class: 'banner-epg-section' }, [
+      h('div', { class: 'banner-epg-label' }, 'ДАЛЕЕ'),
+      h('div', { class: 'banner-epg-title' }, 'Ожидание данных…'),
+    ]);
+    target.appendChild(currentSection);
+    target.appendChild(nextSection);
     const match = catalog.epgMatches && catalog.epgMatches[channel.k];
-    let windowData = null;
     try {
-      // The bundled epg.pw directory can resolve this channel even when
-      // there is no XMLTV mapping.
-      windowData = await getEpgWindow(match && match.channelId || '', channel.n, Date.now(), 1, channel);
+      // XMLTV is preferred; if it has no schedule, resolve the channel name
+      // through data/epg-channel.json and request its epg.pw channel_id.
+      const windowData = await getEpgWindow(match && match.channelId || '', channel.n, Date.now(), 1, channel);
+      if (requestId !== this.epgBannerRequest || this.channel() !== channel || !this.bannerEl.classList.contains('visible')) return;
+      const current = windowData && windowData.current;
+      const next = windowData && windowData.next && windowData.next[0];
+      const format = (value) => String(value.getHours()).padStart(2, '0') + ':' + String(value.getMinutes()).padStart(2, '0');
+      if (current) {
+        const start = new Date(current.start);
+        const stop = new Date(current.stop);
+        currentSection.innerHTML = '';
+        currentSection.appendChild(h('div', { class: 'banner-epg-label' }, 'СЕЙЧАС'));
+        currentSection.appendChild(h('div', { class: 'banner-epg-title' }, current.title || 'Без названия'));
+        currentSection.appendChild(h('div', { class: 'banner-epg-time' }, format(start) + ' – ' + format(stop)));
+        const progress = Math.max(0, Math.min(100, ((Date.now() - current.start) / Math.max(1, current.stop - current.start)) * 100));
+        currentSection.appendChild(h('div', { class: 'banner-epg-progress' }, h('div', {
+          class: 'banner-epg-progress-value', style: { width: progress + '%' },
+        })));
+      } else {
+        currentSection.innerHTML = '';
+        currentSection.appendChild(h('div', { class: 'banner-epg-label' }, 'СЕЙЧАС'));
+        currentSection.appendChild(h('div', { class: 'banner-epg-empty' }, 'Нет текущей передачи'));
+      }
+      if (next) {
+        nextSection.innerHTML = '';
+        nextSection.appendChild(h('div', { class: 'banner-epg-label' }, 'ДАЛЕЕ'));
+        nextSection.appendChild(h('div', { class: 'banner-epg-title' }, next.title || 'Без названия'));
+        nextSection.appendChild(h('div', { class: 'banner-epg-time' }, 'Начало в ' + format(new Date(next.start))));
+      } else {
+        nextSection.innerHTML = '';
+        nextSection.appendChild(h('div', { class: 'banner-epg-label' }, 'ДАЛЕЕ'));
+        nextSection.appendChild(h('div', { class: 'banner-epg-empty' }, 'Нет следующей передачи'));
+      }
     } catch (error) {
-      return;
-    }
-    if (requestId !== this.epgBannerRequest || this.channel() !== channel || !this.bannerEl.classList.contains('visible')) return;
-    const current = windowData && windowData.current;
-    const next = windowData && windowData.next && windowData.next[0];
-    if (!current && !next) return;
-    const format = (date) => String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
-    const now = Date.now();
-    if (current) {
-      const start = new Date(current.start);
-      const stop = new Date(current.stop);
-      const progress = Math.max(0, Math.min(100, ((now - current.start) / Math.max(1, current.stop - current.start)) * 100));
-      target.appendChild(h('div', { class: 'banner-epg-label' }, 'СЕЙЧАС'));
-      target.appendChild(h('div', { class: 'banner-epg-title' }, current.title || 'Без названия'));
-      target.appendChild(h('div', { class: 'banner-epg-time' }, format(start) + ' – ' + format(stop)));
-      target.appendChild(h('div', { class: 'banner-epg-progress' }, h('div', {
-        class: 'banner-epg-progress-value', style: { width: progress + '%' },
-      })));
-    }
-    if (next) {
-      target.appendChild(h('div', { class: 'banner-epg-next-label' }, 'ДАЛЕЕ · ' + format(new Date(next.start))));
-      target.appendChild(h('div', { class: 'banner-epg-next-title' }, next.title || 'Без названия'));
+      if (requestId !== this.epgBannerRequest || this.channel() !== channel) return;
+      currentSection.innerHTML = '';
+      currentSection.appendChild(h('div', { class: 'banner-epg-label' }, 'СЕЙЧАС'));
+      currentSection.appendChild(h('div', { class: 'banner-epg-empty' }, 'Не удалось загрузить программу'));
+      nextSection.innerHTML = '';
+      nextSection.appendChild(h('div', { class: 'banner-epg-label' }, 'ДАЛЕЕ'));
+      nextSection.appendChild(h('div', { class: 'banner-epg-empty' }, 'Проверьте подключение к EPG'));
+      console.warn('Channel banner EPG failed:', error);
     }
   }
 
