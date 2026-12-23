@@ -637,7 +637,13 @@ export async function getEpgWindow(channelId, channelName, now, futureCount, cha
   if (existing.current || existing.next.length) return existing;
   if (channel) {
     try { return await getEpgPwWindow(channel, now, futureCount); }
-    catch (error) { console.warn('epg.pw channel guide failed:', error); }
+    catch (error) {
+      console.warn('epg.pw channel guide failed:', error);
+      existing.epgPwStatus = {
+        apiLoaded: false,
+        error: error && error.message ? error.message : String(error),
+      };
+    }
   }
   return existing;
 }
