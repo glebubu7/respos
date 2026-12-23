@@ -38,7 +38,7 @@ function copyStatic() {
   cpSync('assets/icons', 'dist/icons', { recursive: true, filter: (src) => !/[\\/]source([\\/]|$)/.test(src) });
   // Bundled epg.pw channel-name to numeric-ID directory.
   mkdirSync('dist/data', { recursive: true });
-  cpSync('src/data/epg-channel-directory.json', 'dist/data/epg-channel-directory.json');
+  cpSync('src/data/epg-channel.json', 'dist/data/epg-channel.json');
 }
 
 /** esbuild plugin that re-copies static files after every (re)build. */
