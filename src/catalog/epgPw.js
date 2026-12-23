@@ -6,14 +6,12 @@
  * cached per channel/day in IndexedDB (never in localStorage).
  */
 import { openDb } from '../store/db.js';
-import { fetchText } from '../net/http.js';
+import directoryData from '../data/epg-channel.json';
 import { programmeWindow } from './epgQuery.js';
 
-const DIRECTORY_URL = 'data/epg-channel.json';
 const API_URL = 'https://epg.pw/api/epg.json';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const MAX_RESPONSE_CHARS = 2 * 1024 * 1024;
-let directoryPromise = null;
 const inFlight = Object.create(null);
 
 function fold(value) {
@@ -25,17 +23,13 @@ function fold(value) {
 }
 
 async function loadDirectory() {
-  if (!directoryPromise) {
-    directoryPromise = fetchText(DIRECTORY_URL).then((raw) => {
-      const rows = JSON.parse(raw);
-      if (!Array.isArray(rows)) throw new Error('Справочник epg.pw имеет неверный формат.');
-      return rows;
-    }).catch((error) => {
-      directoryPromise = null;
-      throw error;
-    });
+  // Bundle the JSON at build time instead of fetching a relative URL at runtime.
+  // This avoids webOS file-origin/path failures and guarantees the same directory
+  // is present in the app bundle that was verified by the build.
+  if (!Array.isArray(directoryData)) {
+    throw new Error('Встроенный справочник epg.pw имеет неверный формат.');
   }
-  return directoryPromise;
+  return directoryData;
 }
 
 /** Reports directory loading and deterministic channel-ID matching for the player banner. */
