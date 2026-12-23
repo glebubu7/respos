@@ -39,7 +39,7 @@ import {
 import { chooseOption, toast } from '../ui/overlay.js';
 
 /** How long the channel banner stays up (ms). */
-const BANNER_MS = 5000;
+const BANNER_MS = 12000;
 /** A playing stream that buffers this long (ms) is reloaded once. */
 const STALL_MS = 15000;
 /** Zapping waits this long (ms) after the last key so quick presses skip channels. */
