@@ -166,7 +166,6 @@ function directoryRowForName(name, rows) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-export 
 /** Loads a channel guide without shifting a dedicated regional feed.
  * A regional offset is used only when its API schedule is identical to the
  * base channel schedule, proving that both IDs expose the same feed.
@@ -204,7 +203,7 @@ export async function getEpgPwWindow(channel, now, futureCount) {
     }
   } else {
     // A regional stream may be absent from the directory while its base channel exists.
-    const baseName = channelName.trim().replace(/\\s*\\+\\s*\\d{1,2}$/, '').trim();
+    const baseName = channelEpgBaseName(channelName);
     const baseRow = directoryRowForName(baseName, rows);
     if (!baseRow) return null;
     channelId = String(baseRow.id);
