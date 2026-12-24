@@ -406,11 +406,11 @@ service.register('epgImport', function (message) {
     if (input) { input.destroy(); input = null; }
     if (output) { output.destroy(); output = null; }
     reportProgress('error', false);
+    // Keep the downloaded XMLTV file after a failed import so the user can
+    // inspect its existence/size and retry parsing without downloading again.
     removeTree(generationDir, function () {
-      removeTree(tempFile, function () {
-        delete activeEpgImports[importKey];
-        message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, fileExists: tempFileExists, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes });
-      });
+      delete activeEpgImports[importKey];
+      message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, fileExists: tempFileExists, tempFile: tempFile, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes });
     });
   }
 
