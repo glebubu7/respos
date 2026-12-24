@@ -53,8 +53,8 @@ test('webOS XMLTV import has no fixed file, channel or programme size ceiling', 
   const net = await fs.readFile(new URL('../services/helper/net.js', import.meta.url), 'utf8');
   const service = await fs.readFile(new URL('../services/helper/service.js', import.meta.url), 'utf8');
   const engine = await fs.readFile(new URL('../src/catalog/epgEngine.js', import.meta.url), 'utf8');
-  assert.match(net, /opts\\.maxBytes === 0 \? Infinity/);
-  assert.match(net, /opts\\.maxArchiveBytes === 0 \? Infinity/);
+  assert.ok(net.includes('opts.maxBytes === 0 ? Infinity'));
+  assert.ok(net.includes('opts.maxArchiveBytes === 0 ? Infinity'));
   assert.match(service, /maxBytes: 0/);
   assert.match(service, /maxArchiveBytes: 0/);
   assert.match(engine, /maxBytes: 0/);
