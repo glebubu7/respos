@@ -9,5 +9,6 @@
   "requiredPermissions": [
     "storage"
   ],
-  "requiredACG": []
+  "requiredACG": [],
+  "icon": "icon.png"
 }
