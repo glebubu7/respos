@@ -1,14 +1,12 @@
 {
   "id": "io.github.pustal.prosperlgtv",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "vendor": "Prosper LG TV",
   "type": "web",
   "main": "index.html",
   "title": "Respos Storage Cleaner",
   "resolution": "1920x1080",
-  "requiredPermissions": [
-    "storage"
-  ],
+  "requiredPermissions": ["storage"],
   "requiredACG": [],
   "icon": "icon.png"
 }
