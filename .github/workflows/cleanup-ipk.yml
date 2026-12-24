@@ -18,23 +18,25 @@ jobs:
           node-version: 20
       - name: Install webOS CLI
         run: npm install --global @webos-tools/cli@3.2.6
-      - name: Package cleaner IPK
+      - name: Package cleaner app and service
         run: |
           mkdir -p out
           cp assets/icons/icon.png cleanup/icon.png
           ares-package cleanup cleanup/service -o out
+          echo "Generated packages:"
           ls -lh out/*.ipk
+          test "$(find out -maxdepth 1 -name '*.ipk' | wc -l)" -ge 2
       - uses: actions/upload-artifact@v4
         with:
-          name: Respos-Cleaner-IPK
+          name: Respos-Cleaner-1.2.1
           path: out/*.ipk
           if-no-files-found: error
           retention-days: 30
-      - name: Publish direct IPK download
+      - name: Publish direct IPK downloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="respos-cleaner-20261224-1"
+          TAG="respos-cleaner-20261224-2"
           gh release create "$TAG" out/*.ipk \
-            --title "Respos Storage Cleaner test 1" \
-            --notes "Test IPK. Attempts to remove only /media/internal/respos and /media/internal/respos-epg."
+            --title "Respos Storage Cleaner 1.2.1" \
+            --notes "Cleaner 1.2.1: fixes webOS API loading and adds visible diagnostics. Install both generated IPK packages (app and service)."
