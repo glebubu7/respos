@@ -521,7 +521,7 @@ service.register('epgImport', function (message) {
       output.on('error', cleanupAndFail);
       reportProgress('download', false);
       net.fetchEpg(p.url, {
-        maxBytes: p.maxBytes || 67108864,
+        maxBytes: p.maxBytes || 134217728,
         maxArchiveBytes: p.maxArchiveBytes || 33554432,
         timeoutMs: 180000,
         chunkChars: 128 * 1024
