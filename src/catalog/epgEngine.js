@@ -11,7 +11,6 @@ import { fetchEpg } from '../net/http.js';
 import { XMLTVStreamParser } from './xmltvStreamParser.ts';
 import { listEpgSources } from './epgSources.js';
 import { programmeWindow, programmesInRange } from './epgQuery.js';
-import { getEpgPwWindow } from './epgPw.js';
 import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
 import { fold } from './model.js';
 import { channelEpgBaseName, channelEpgOffsetMinutes, sameEpgProgrammeSchedule } from './epgTime.js';
@@ -658,7 +657,7 @@ async function resolveXmltvRegionalFeed(channelId, channelName) {
 }
 
 /** Choose a dedicated feed or a verified shared base feed. */
-export async function getEpgWindow(channelId, channelName, now, futureCount, channel) {
+export async function getEpgWindow(channelId, channelName, now, futureCount) {
   const resolved = await resolveXmltvRegionalFeed(channelId, channelName);
   const existing = programmeWindow(resolved.programmes, channelName, now, futureCount, resolved.offsetMinutes);
   existing.epgFeedStatus = {
@@ -666,17 +665,6 @@ export async function getEpgWindow(channelId, channelName, now, futureCount, cha
     offsetMinutes: resolved.offsetMinutes,
     baseChannelId: resolved.baseChannelId || '',
   };
-  if (existing.current || existing.next.length) return existing;
-  if (channel) {
-    try { return await getEpgPwWindow(channel, now, futureCount); }
-    catch (error) {
-      console.warn('epg.pw channel guide failed:', error);
-      existing.epgPwStatus = {
-        apiLoaded: false,
-        error: error && error.message ? error.message : String(error),
-      };
-    }
-  }
   return existing;
 }
 

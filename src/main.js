@@ -20,6 +20,7 @@ import { getSettings, onSettingsChange, updateSettings } from './settings.js';
 import { catalog, loadActive, notifyCatalogChange } from './catalog/catalog.js';
 import { loadChannelIcons, refreshChannelIcons } from './catalog/channelIcons.js';
 import { lastWatched } from './userdata.js';
+import { refreshDueEpgSources } from './catalog/epgScheduler.js';
 
 import { ChannelsScreen } from './screens/live.js';
 import { SearchScreen } from './screens/search.js';
@@ -149,6 +150,9 @@ async function start() {
   refreshChannelIcons(catalog.channels, false).then(() => notifyCatalogChange()).catch((error) => console.warn('Channel icons refresh failed', error));
   openSection('live');
   startupComplete = true;
+  // The XMLTV guide is read from local persistent storage; download only when
+  // its configured age policy says the cached generation is stale.
+  refreshDueEpgSources().catch((error) => console.warn('EPG refresh check failed', error));
 
   if (!getSettings().noticeSeen) {
     await welcomeNotice();
@@ -168,6 +172,14 @@ async function start() {
 
 start();
 
+// Re-check guide freshness while the app remains open. The scheduler prevents
+// overlapping downloads and only starts a new XMLTV import when it is due.
+const epgRefreshCheckTimer = setInterval(() => {
+  if (startupComplete && document.visibilityState !== 'hidden') {
+    refreshDueEpgSources().catch((error) => console.warn('EPG refresh check failed', error));
+  }
+}, 15 * 60 * 1000);
+
 // webOS can suspend and resume an app without recreating its WebView.
 // Re-read persisted state when it becomes visible so changes appear without
 // restarting the television or the app.
@@ -179,6 +191,7 @@ async function refreshAfterResume() {
   resumeRefresh = (async () => {
     try {
       await loadActive();
+      await refreshDueEpgSources().catch((error) => console.warn('EPG refresh after resume failed', error));
       await loadChannelIcons();
       await refreshChannelIcons(catalog.channels, false);
       notifyCatalogChange();

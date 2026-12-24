@@ -27,7 +27,6 @@ import { KEY, colorOf, directionOf, isEnter } from '../util/keys.js';
 import { bindLogo } from '../cache/logoCache.js';
 import { catalog, onCatalogChange } from '../catalog/catalog.js';
 import { getEpgWindow } from '../catalog/epgEngine.js';
-import { inspectEpgPwChannel } from '../catalog/epgPw.js';
 import { getSettings } from '../settings.js';
 import { listSources } from '../catalog/sources.js';
 import { getBackupStreams, recordSuccessfulStream } from '../catalog/failover.js';
@@ -617,7 +616,7 @@ export class PlayerScreen extends Screen {
     this.bannerEl.appendChild(h('div', { class: 'banner-text' }, [
       h('div', { class: 'banner-position' }, [
         h('span', { class: 'banner-channel-count' }, this.list.length > 1 ? `${this.index + 1} / ${this.list.length}` : ''),
-        h('span', { class: 'banner-epg-debug' }, 'JSON: … · ID: … · API: …'),
+        h('span', { class: 'banner-epg-debug' }, 'XMLTV: локальная база'),
       ]),
       h('div', { class: 'banner-name' }, ch.n),
       meta ? h('div', { class: 'banner-meta' }, meta) : null,
@@ -634,9 +633,8 @@ export class PlayerScreen extends Screen {
   renderBannerEpg(windowData, target, debug) {
     if (!target) return;
     target.innerHTML = '';
-    const status = windowData && windowData.epgPwStatus;
-    if (debug) debug.textContent = status ? 'JSON: OK · ID: ' + status.channelId + ' · API: OK'
-      : (windowData && (windowData.current || (windowData.next && windowData.next.length)) ? 'XMLTV: OK' : 'JSON: OK · API: НЕТ ДАННЫХ');
+    if (debug) debug.textContent = windowData && (windowData.current || (windowData.next && windowData.next.length))
+      ? 'XMLTV: локальная база · OK' : 'XMLTV: нет данных в локальной базе';
     const upcoming = windowData && Array.isArray(windowData.next) ? windowData.next : [];
     const entries = [
       { label: 'СЕЙЧАС', programme: windowData && windowData.current, empty: 'Нет текущей передачи' },
@@ -676,21 +674,17 @@ export class PlayerScreen extends Screen {
       ['СЕЙЧАС', 'ДАЛЕЕ', 'ПОТОМ'].forEach((label, index) => target.appendChild(h('div', {
         class: 'banner-epg-section banner-epg-slot banner-epg-slot-' + index,
       }, [h('div', { class: 'banner-epg-label' }, label), h('div', { class: 'banner-epg-title' }, index ? 'Ожидание данных…' : 'Загрузка телепрограммы…')])));
-      if (debug) debug.textContent = 'JSON: OK · ID: поиск · API: ожидание';
+      if (debug) debug.textContent = 'XMLTV: чтение локальной базы…';
     }
     if (cached && Date.now() - cached.cachedAt < EPG_MEMORY_TTL_MS) return;
     try {
-      const directory = await inspectEpgPwChannel(channel);
-      if (requestId !== this.epgBannerRequest || this.channel() !== channel) return;
-      if (debug) debug.textContent = (directory.directoryLoaded ? 'JSON: OK (' + directory.directoryCount + ')' : 'JSON: ОШИБКА')
-        + ' · ' + (directory.channelId ? 'ID: ' + directory.channelId : 'ID: региональный поиск') + ' · API: загрузка';
-      const windowData = await getEpgWindow(match && match.channelId || '', channel.n, Date.now(), 2, channel);
+      const windowData = await getEpgWindow(match && match.channelId || '', channel.n, Date.now(), 2);
       if (requestId !== this.epgBannerRequest || this.channel() !== channel) return;
       epgWindowMemory.set(key, { windowData, cachedAt: Date.now() });
       if (this.bannerEl.classList.contains('visible')) this.renderBannerEpg(windowData, target, debug);
     } catch (error) {
       if (requestId !== this.epgBannerRequest || this.channel() !== channel) return;
-      if (!cached) { this.renderBannerEpg(null, target, debug); if (debug) debug.textContent = 'JSON/API: ОШИБКА'; }
+      if (!cached) { this.renderBannerEpg(null, target, debug); if (debug) debug.textContent = 'XMLTV: ошибка чтения локальной базы'; }
       console.warn('Channel banner EPG failed:', error);
     }
   }
