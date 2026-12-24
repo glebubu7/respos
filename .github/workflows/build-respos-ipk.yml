@@ -1,5 +1,5 @@
 name: Build Respos build044 and publish latest release
-# Build044: unlimited XMLTV import, staged diagnostics, persistent report and updated regression tests
+# Build044: unlimited XMLTV import, staged diagnostics, persistent report and corrected regression checks
 
 on:
   workflow_dispatch:
