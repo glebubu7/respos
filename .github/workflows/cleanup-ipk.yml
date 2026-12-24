@@ -1,0 +1,31 @@
+name: Respos storage cleaner IPK
+on:
+  push:
+    branches: [russian-epg]
+    paths:
+      - 'cleanup/**'
+      - '.github/workflows/cleanup-ipk.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-cleaner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install webOS CLI
+        run: npm install --global @webos-tools/cli@3.2.6
+      - name: Package cleaner IPK
+        run: |
+          mkdir -p out
+          ares-package cleanup cleanup/service -o out
+          ls -lh out/*.ipk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Respos-Cleaner-IPK
+          path: out/*.ipk
+          if-no-files-found: error
+          retention-days: 30
