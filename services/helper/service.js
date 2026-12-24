@@ -403,7 +403,7 @@ service.register('epgImport', function (message) {
     failed = true;
     if (input) { input.destroy(); input = null; }
     if (output) { output.destroy(); output = null; }
-    reportProgress('error', true);
+    reportProgress('error', false);
     removeTree(generationDir, function () {
       removeTree(tempFile, function () {
         delete activeEpgImports[importKey];
@@ -496,9 +496,7 @@ service.register('epgImport', function (message) {
             parseBytes = input.bytesRead || (parseBytes + Buffer.byteLength(chunk, 'utf8'));
             failedStage = 'parse';
             parser.feed(chunk);
-            if (channelBatch.length >= 250 || programmeBatch.length >= 250) {
-              reportProgress('parse', false);
-            }
+            reportProgress('parse', false);
           } catch (parseErr) {
             parseFailure(parseErr);
             return;
@@ -522,7 +520,7 @@ service.register('epgImport', function (message) {
             parseFinished = true;
             input = null;
             failedStage = 'complete';
-            reportProgress('complete', true);
+            reportProgress('complete', false);
             fs.unlink(tempFile, function (unlinkErr) {
               if (unlinkErr && unlinkErr.code !== 'ENOENT') { cleanupAndFail(unlinkErr); return; }
               delete activeEpgImports[importKey];

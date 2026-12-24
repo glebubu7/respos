@@ -293,7 +293,9 @@ function extractZipXml(archive, maxBytes) {
   var output;
   try {
     if (entry.method === 0) output = Buffer.from(compressed);
-    else if (entry.method === 8) output = zlib.inflateRawSync(compressed, { maxOutputLength: maxBytes });
+    else if (entry.method === 8) output = isFinite(maxBytes)
+      ? zlib.inflateRawSync(compressed, { maxOutputLength: maxBytes })
+      : zlib.inflateRawSync(compressed);
     else throw zipError('compression method ' + entry.method + ' is not supported.');
   } catch (e) {
     if (e && e.code === 'too-big') throw netError('too-big', 'The EPG file is too large.');
