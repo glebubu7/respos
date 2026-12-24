@@ -84,8 +84,10 @@ test('XMLTV import verifies the temporary file exists and reports its on-disk si
   const settings = await fs.readFile(new URL('../src/screens/settings.js', import.meta.url), 'utf8');
   assert.match(service, /fs\.stat\(tempFile/);
   assert.match(service, /failedStage = 'file-check'/);
-  assert.match(service, /!stat\.isFile\(\) \|\| downloadedFileBytes <= 0/);
+  assert.match(service, /!tempFileExists \|\| downloadedFileBytes <= 0/);
   assert.match(service, /reportProgress\('file-check', false\)/);
+  assert.match(service, /Keep the downloaded XMLTV file after a failed import/);
+  assert.doesNotMatch(service, /removeTree\(tempFile/);
   assert.match(engine, /fileExists: progress\.fileExists === true/);
   assert.match(settings, /Проверка временного файла/);
   assert.match(settings, /размер на диске/);
