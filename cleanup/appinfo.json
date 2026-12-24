@@ -5,7 +5,6 @@
   "type": "web",
   "main": "index.html",
   "title": "Respos Storage Cleaner",
-  "icon": "icon.png",
   "resolution": "1920x1080",
   "requiredPermissions": [
     "storage"
