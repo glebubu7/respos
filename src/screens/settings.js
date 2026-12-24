@@ -530,11 +530,13 @@ export class SettingsScreen extends Screen {
     const epgStoredChannels = epgSources.reduce((sum, source) => sum + Number(source.channels || 0), 0);
     const epgStoredProgrammes = epgSources.reduce((sum, source) => sum + Number(source.programmes || 0), 0);
     const epgActiveProgress = this.epgProgressState;
-    const stageNames = { download: 'Загрузка XML', 'file-check': 'Проверка временного файла', 'download-complete': 'Загрузка завершена', 'parse-start': 'Разбор XML начат', parse: 'Разбор XML', store: 'Запись в локальную базу', validate: 'Проверка результата', activation: 'Активация базы', activated: 'Новая база активна', complete: 'Импорт завершён', error: 'Ошибка' };
+    const stageNames = { 'storage-check': 'Проверка свободного места', download: 'Загрузка XML', 'file-check': 'Проверка временного файла', 'download-complete': 'Загрузка завершена', 'parse-start': 'Разбор XML начат', parse: 'Разбор XML', store: 'Запись в локальную базу', validate: 'Проверка результата', activation: 'Активация базы', activated: 'Новая база активна', complete: 'Импорт завершён', error: 'Ошибка' };
     const progress = epgActiveProgress || this.epgDiagnostic;
     const epgProgressText = progress ? [
       (stageNames[progress.stage] || progress.stage || 'EPG'),
       progress.stage === 'file-check' ? (progress.fileExists ? 'временный файл найден' : 'временный файл отсутствует') : '',
+      progress.storageFreeBytes != null ? 'свободно ' + formatBytes(progress.storageFreeBytes) : '',
+      progress.staleTempFiles ? 'старых XML: ' + progress.staleTempFiles + ' (' + formatBytes(progress.staleTempBytes || 0) + ')' : '',
       progress.fileBytes ? 'размер на диске ' + formatBytes(progress.fileBytes) : '',
       progress.bytesReceived ? 'загружено ' + formatBytes(progress.bytesReceived) : (progress.bytesProcessed ? formatBytes(progress.bytesProcessed) : ''),
       progress.parseBytes ? 'прочитано ' + formatBytes(progress.parseBytes) : '',

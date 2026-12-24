@@ -93,3 +93,15 @@ test('XMLTV import verifies the temporary file exists and reports its on-disk si
   assert.match(settings, /Проверка временного файла/);
   assert.match(settings, /размер на диске/);
 });
+
+test('XMLTV import checks free disk space and inventories previous temporary downloads before starting', async () => {
+  const fs = await import('node:fs/promises');
+  const service = await fs.readFile(new URL('../services/helper/service.js', import.meta.url), 'utf8');
+  const settings = await fs.readFile(new URL('../src/screens/settings.js', import.meta.url), 'utf8');
+  assert.match(service, /function inspectEpgStorage\(sourceDir, callback\)/);
+  assert.match(service, /execFile\('df', \['-Pk', EPG_ROOT\]/);
+  assert.match(service, /storageFreeBytes < 80 \* 1024 \* 1024/);
+  assert.match(service, /staleTempFiles: staleTempFiles/);
+  assert.match(settings, /Проверка свободного места/);
+  assert.match(settings, /старых XML:/);
+});

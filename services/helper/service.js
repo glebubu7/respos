@@ -53,6 +53,7 @@ service.register('fetchText', function (message) {
 var fs = require('fs');
 var path = require('path');
 var crypto = require('crypto');
+var childProcess = require('child_process');
 var EPG_ROOT = '/media/internal/respos/epg';
 
 function epgKey(value) {
@@ -78,6 +79,37 @@ function ensureDirectory(dir, callback) {
     });
   });
 }
+
+function inspectEpgStorage(sourceDir, callback) {
+  fs.readdir(sourceDir, function (readErr, names) {
+    if (readErr) { callback(readErr); return; }
+    var stale = names.filter(function (name) { return /^download-[a-f0-9]+\.xml$/.test(name); });
+    var index = 0;
+    var staleBytes = 0;
+    function statNext(err) {
+      if (err) { callback(err); return; }
+      if (index >= stale.length) {
+        childProcess.execFile('df', ['-Pk', EPG_ROOT], function (dfErr, stdout) {
+          var lines = String(stdout || '').trim().split(/\r?\n/);
+          var fields = lines.length ? lines[lines.length - 1].trim().split(/\s+/) : [];
+          var availableKb = fields.length >= 4 ? Number(fields[3]) : NaN;
+          callback(null, {
+            freeBytes: !dfErr && isFinite(availableKb) && availableKb >= 0 ? availableKb * 1024 : null,
+            staleFiles: stale.length, staleBytes: staleBytes,
+            warning: dfErr ? (dfErr.message || String(dfErr)) : ''
+          });
+        });
+        return;
+      }
+      fs.stat(path.join(sourceDir, stale[index++]), function (statErr, stat) {
+        if (!statErr && stat && stat.isFile()) staleBytes += stat.size;
+        statNext(null);
+      });
+    }
+    statNext(null);
+  });
+}
+
 function removeTree(target, callback) {
   fs.lstat(target, function (statErr, stat) {
     if (statErr) { callback(statErr.code === 'ENOENT' ? null : statErr); return; }
@@ -375,6 +407,9 @@ service.register('epgImport', function (message) {
   var parseBytes = 0;
   var downloadedFileBytes = 0;
   var tempFileExists = false;
+  var storageFreeBytes = null;
+  var staleTempFiles = 0;
+  var staleTempBytes = 0;
   var failed = false;
   var failedStage = 'download';
   var output = null;
@@ -391,6 +426,9 @@ service.register('epgImport', function (message) {
       bytesReceived: bytesReceived,
       fileBytes: downloadedFileBytes,
       fileExists: tempFileExists,
+      storageFreeBytes: storageFreeBytes,
+      staleTempFiles: staleTempFiles,
+      staleTempBytes: staleTempBytes,
       parseBytes: parseBytes,
       channels: channelCount,
       programmes: programmeCount,
@@ -541,7 +579,24 @@ service.register('epgImport', function (message) {
 
   ensureDirectory(sourceDir, function (dirErr) {
     if (dirErr) { delete activeEpgImports[importKey]; respondEpgError(message, dirErr); return; }
-    removeTree(tempFile, function (removeErr) {
+    failedStage = 'storage-check';
+    inspectEpgStorage(sourceDir, function (inspectErr, storage) {
+      if (inspectErr) { delete activeEpgImports[importKey]; respondEpgError(message, inspectErr); return; }
+      storageFreeBytes = storage.freeBytes;
+      staleTempFiles = storage.staleFiles;
+      staleTempBytes = storage.staleBytes;
+      reportProgress('storage-check', false);
+      if (storageFreeBytes !== null && storageFreeBytes < 80 * 1024 * 1024) {
+        delete activeEpgImports[importKey];
+        message.respond({ returnValue: false, errorCode: 'ENOSPC',
+          errorText: 'Недостаточно свободного места для XMLTV: доступно ' +
+            Math.round(storageFreeBytes / 1048576) + ' МБ; требуется не менее 80 МБ. Старые временные XML: ' +
+            staleTempFiles + ', занимают ' + Math.round(staleTempBytes / 1048576) + ' МБ.',
+          stage: 'storage-check', storageFreeBytes: storageFreeBytes,
+          staleTempFiles: staleTempFiles, staleTempBytes: staleTempBytes });
+        return;
+      }
+      removeTree(tempFile, function (removeErr) {
       if (removeErr) { delete activeEpgImports[importKey]; respondEpgError(message, removeErr); return; }
       output = fs.createWriteStream(tempFile, { flags: 'w' });
       output.on('error', cleanupAndFail);
@@ -608,6 +663,7 @@ service.register('epgImport', function (message) {
           });
         });
       });
+    });
     });
   });
 });
