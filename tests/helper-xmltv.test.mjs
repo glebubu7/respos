@@ -48,14 +48,17 @@ test('XMLTV timezone offsets are converted to UTC milliseconds', () => {
   assert.equal(parseXmltvDate('20261318120000 +0300'), null);
 });
 
-test('XMLTV import accepts feeds up to the 128 MiB safety limit', async () => {
+test('webOS XMLTV import has no fixed file, channel or programme size ceiling', async () => {
   const fs = await import('node:fs/promises');
   const net = await fs.readFile(new URL('../services/helper/net.js', import.meta.url), 'utf8');
   const service = await fs.readFile(new URL('../services/helper/service.js', import.meta.url), 'utf8');
   const engine = await fs.readFile(new URL('../src/catalog/epgEngine.js', import.meta.url), 'utf8');
-  assert.match(net, /maxBytes = opts\\.maxBytes \\|\\| 128 \\* 1024 \\* 1024/);
-  assert.match(service, /maxBytes: p\\.maxBytes \\|\\| 134217728/);
-  assert.match(engine, /maxBytes: 128 \\* 1024 \\* 1024/);
+  assert.match(net, /opts\\.maxBytes === 0 \? Infinity/);
+  assert.match(net, /opts\\.maxArchiveBytes === 0 \? Infinity/);
+  assert.match(service, /maxBytes: 0/);
+  assert.match(service, /maxArchiveBytes: 0/);
+  assert.match(engine, /maxBytes: 0/);
+  assert.doesNotMatch(service, /channelCount > 20000|programmeCount > 250000/);
 });
 
 test('helper EPG storage does not depend on setImmediate in webOS service runtime', async () => {

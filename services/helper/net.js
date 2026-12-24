@@ -433,7 +433,7 @@ function fetchEpg(url, opts, onChunk, cb) {
 
       if (isZip) {
         if (first.length > maxArchiveBytes) {
-          finish(netError('too-big', 'The EPG ZIP archive exceeds the configured safety limit.'));
+          finish(netError('too-big', 'The EPG ZIP archive exceeds the 32 MB limit.'));
           return;
         }
         var zipParts = [first];
@@ -459,7 +459,7 @@ function fetchEpg(url, opts, onChunk, cb) {
             if (finished) return;
             zipBytes += data.length;
             if (zipBytes > maxArchiveBytes) {
-              finish(netError('too-big', 'The EPG ZIP archive exceeds the configured safety limit.'));
+              finish(netError('too-big', 'The EPG ZIP archive exceeds the 32 MB limit.'));
               return;
             }
             zipParts.push(data);
