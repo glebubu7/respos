@@ -48,6 +48,13 @@ test('XMLTV timezone offsets are converted to UTC milliseconds', () => {
   assert.equal(parseXmltvDate('20261318120000 +0300'), null);
 });
 
+test('helper EPG storage does not depend on setImmediate in webOS service runtime', async () => {
+  const fs = await import('node:fs/promises');
+  const service = await fs.readFile(new URL('../services/helper/service.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(service, /\\bsetImmediate\\s*\\(/);
+  assert.match(service, /setTimeout\\(function \\(\\) \\{ flush\\(done\\); \\}, 0\\)/);
+});
+
 test('helper parser stays within the ES5 syntax accepted by older webOS services', async () => {
   const fs = await import('node:fs/promises');
   const parser = await fs.readFile(new URL('../services/helper/xmltv.js', import.meta.url), 'utf8');
