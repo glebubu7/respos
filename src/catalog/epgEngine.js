@@ -437,7 +437,7 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
         sourceId: source.id,
         generation,
         keepGeneration: previous && previous.storage === 'file' ? previous.generation : '',
-        maxBytes: 64 * 1024 * 1024,
+        maxBytes: 128 * 1024 * 1024,
         maxArchiveBytes: 32 * 1024 * 1024,
       }, (message) => {
         if (message.progress) publishEpgProgress(source, message);
