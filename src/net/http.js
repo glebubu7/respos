@@ -90,13 +90,13 @@ async function fetchViaService(url, opts) {
   const parts = [];
   let size = 0;
   try {
-    await lunaSubscribe('fetchText', { url, maxBytes: MAX_PLAYLIST_BYTES, stopAt: opts && opts.stopAt }, (msg) => {
+    await lunaSubscribe('fetchText', { url, maxBytes: Number(opts && opts.maxBytes) || MAX_PLAYLIST_BYTES, stopAt: opts && opts.stopAt }, (msg) => {
       if (typeof msg.chunk === 'string') {
         parts.push(msg.chunk);
         size += msg.chunk.length;
       }
       return !!msg.done;
-    }, 180000);
+    }, Number(opts && opts.timeoutMs) || 45000);
   } catch (e) {
     if (e.code === 'http') throw new NetError('http', describeStatus(e.status || 0), e.status);
     if (e.code === 'too-big') throw new NetError('too-big', 'This playlist is too large for the TV.');
