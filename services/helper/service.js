@@ -374,6 +374,7 @@ service.register('epgImport', function (message) {
   var storedProgrammes = 0;
   var parseBytes = 0;
   var downloadedFileBytes = 0;
+  var tempFileExists = false;
   var failed = false;
   var failedStage = 'download';
   var output = null;
@@ -389,7 +390,7 @@ service.register('epgImport', function (message) {
       bytesProcessed: bytesReceived,
       bytesReceived: bytesReceived,
       fileBytes: downloadedFileBytes,
-      fileExists: downloadedFileBytes > 0,
+      fileExists: tempFileExists,
       parseBytes: parseBytes,
       channels: channelCount,
       programmes: programmeCount,
@@ -408,7 +409,7 @@ service.register('epgImport', function (message) {
     removeTree(generationDir, function () {
       removeTree(tempFile, function () {
         delete activeEpgImports[importKey];
-        message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, fileExists: downloadedFileBytes > 0, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes });
+        message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, fileExists: tempFileExists, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes });
       });
     });
   }
@@ -565,15 +566,40 @@ service.register('epgImport', function (message) {
         });
       }, function (downloadErr) {
         if (failed) return;
-        if (downloadErr) { cleanupAndFail(downloadErr); return; }
+        if (downloadErr) {
+          // Inspect the partially downloaded file before any cleanup. This is
+          // important on webOS: a transport error may happen after most of the
+          // XML has already reached persistent storage.
+          var failedOutput = output;
+          if (failedOutput) {
+            failedOutput.end(function () {
+              output = null;
+              fs.stat(tempFile, function (statErr, stat) {
+                tempFileExists = !statErr && stat.isFile();
+                downloadedFileBytes = tempFileExists ? stat.size : 0;
+                reportProgress('file-check', false);
+                cleanupAndFail(downloadErr);
+              });
+            });
+          } else {
+            fs.stat(tempFile, function (statErr, stat) {
+              tempFileExists = !statErr && stat.isFile();
+              downloadedFileBytes = tempFileExists ? stat.size : 0;
+              reportProgress('file-check', false);
+              cleanupAndFail(downloadErr);
+            });
+          }
+          return;
+        }
         output.end();
         output.once('finish', function () {
           output = null;
           fs.stat(tempFile, function (statErr, stat) {
             if (statErr) { cleanupAndFail(statErr); return; }
             downloadedFileBytes = stat.size;
+            tempFileExists = stat.isFile();
             failedStage = 'file-check';
-            if (!stat.isFile() || downloadedFileBytes <= 0) {
+            if (!tempFileExists || downloadedFileBytes <= 0) {
               cleanupAndFail(new Error('Временный XMLTV-файл отсутствует или пуст.'));
               return;
             }
