@@ -35,6 +35,32 @@ function load() {
 let state = load();
 const listeners = [];
 
+// Development-only playlist. Remove this seed before the public release so
+// every user can add their own provider playlist.
+const DEVELOPMENT_PLAYLIST_URL = 'http://d4e5c7d7bc17.iedem.com/playlists/uplist/793ca459c7845f215cb900ca73bf6ce1/playlist.m3u8';
+const DEVELOPMENT_PLAYLIST_ID = 'm3u-development-default';
+
+function installDevelopmentPlaylist() {
+  let seeded = state.list.find((item) => item.url === DEVELOPMENT_PLAYLIST_URL);
+  if (!seeded) {
+    seeded = {
+      id: DEVELOPMENT_PLAYLIST_ID,
+      kind: 'm3u',
+      name: 'Тестовый плейлист',
+      url: DEVELOPMENT_PLAYLIST_URL,
+    };
+    state.list.unshift(seeded);
+  }
+  // On a clean install this is the first active source. On an upgrade,
+  // preserve the playlist the user already selected.
+  if (!state.active && state.list.length === 1) state.active = seeded.id;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.warn('could not persist development playlist', e);
+  }
+}
+
 function save() {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -43,6 +69,8 @@ function save() {
   }
   for (const fn of listeners.slice()) fn();
 }
+
+installDevelopmentPlaylist();
 
 /** Subscribes to changes of the source list or the active source. */
 export function onSourcesChange(fn) {
