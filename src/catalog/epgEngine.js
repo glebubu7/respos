@@ -55,6 +55,7 @@ function publishEpgProgress(source, progress) {
     storedChannels: Number(progress.storedChannels) || 0,
     storedProgrammes: Number(progress.storedProgrammes) || 0,
     fileBytes: Number(progress.fileBytes) || 0,
+    fileExists: progress.fileExists === true,
     parseBytes: Number(progress.parseBytes) || 0,
     message: progress.message || '',
   } : null;
