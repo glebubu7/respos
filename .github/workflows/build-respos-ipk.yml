@@ -1,5 +1,5 @@
 name: Build Respos build044 and publish latest release
-# Build029: ProgramTV current/next guide, title and time only
+# Build044: unlimited XMLTV import, staged diagnostics and persistent last-run report
 
 on:
   workflow_dispatch:
