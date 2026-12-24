@@ -1,5 +1,5 @@
-name: Build Respos build045 and publish latest release
-# Build045: preload development playlist and retain staged XMLTV diagnostics
+name: Build Respos build046 and publish latest release
+# Build046: preload development playlist and retain staged XMLTV diagnostics
 
 on:
   workflow_dispatch:
@@ -57,14 +57,14 @@ jobs:
           grep -q 'io.github.glebubu7.respos.service' out/package-info.txt
 
       - name: Add sequential build filename
-        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build045.ipk
+        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build046.ipk
 
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build045-xmltv-stage-diagnostics-unlimited-dev-playlist
+          name: respos-1.2.0-build046-xmltv-stage-diagnostics-unlimited-dev-playlist
           path: |
-            out/Respos_1.2.0_build045.ipk
+            out/Respos_1.2.0_build046.ipk
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
@@ -76,7 +76,7 @@ jobs:
           name: Respos — Latest
           target_commitish: ${{ github.sha }}
           files: |
-            out/Respos_1.2.0_build045.ipk
+            out/Respos_1.2.0_build046.ipk
             out/respos.manifest.json
             out/package-info.txt
           fail_on_unmatched_files: true
@@ -87,7 +87,7 @@ jobs:
           body: |
             Автоматическая стабильная сборка Respos.
 
-            IPK: `Respos_1.2.0_build045.ipk`
+            IPK: `Respos_1.2.0_build046.ipk`
             Ветка: `${{ github.ref_name }}`
             Коммит: `${{ github.sha }}`
 
