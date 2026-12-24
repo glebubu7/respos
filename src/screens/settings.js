@@ -61,6 +61,7 @@ export class SettingsScreen extends Screen {
           sourceName: progress.sourceName || previousDiagnostic.sourceName,
           bytesReceived: progress.bytesReceived || progress.bytesProcessed || previousDiagnostic.bytesReceived || 0,
           fileBytes: progress.fileBytes || previousDiagnostic.fileBytes || 0,
+          fileExists: progress.fileExists === true || previousDiagnostic.fileExists === true,
           parseBytes: progress.parseBytes || previousDiagnostic.parseBytes || 0,
           channels: progress.channels || previousDiagnostic.channels || 0,
           programmes: progress.programmes || previousDiagnostic.programmes || 0,
@@ -529,11 +530,12 @@ export class SettingsScreen extends Screen {
     const epgStoredChannels = epgSources.reduce((sum, source) => sum + Number(source.channels || 0), 0);
     const epgStoredProgrammes = epgSources.reduce((sum, source) => sum + Number(source.programmes || 0), 0);
     const epgActiveProgress = this.epgProgressState;
-    const stageNames = { download: 'Загрузка XML', 'download-complete': 'Загрузка завершена', 'parse-start': 'Разбор XML начат', parse: 'Разбор XML', store: 'Запись в локальную базу', validate: 'Проверка результата', activation: 'Активация базы', activated: 'Новая база активна', complete: 'Импорт завершён', error: 'Ошибка' };
+    const stageNames = { download: 'Загрузка XML', 'file-check': 'Проверка временного файла', 'download-complete': 'Загрузка завершена', 'parse-start': 'Разбор XML начат', parse: 'Разбор XML', store: 'Запись в локальную базу', validate: 'Проверка результата', activation: 'Активация базы', activated: 'Новая база активна', complete: 'Импорт завершён', error: 'Ошибка' };
     const progress = epgActiveProgress || this.epgDiagnostic;
     const epgProgressText = progress ? [
       (stageNames[progress.stage] || progress.stage || 'EPG'),
-      progress.fileBytes ? 'файл ' + formatBytes(progress.fileBytes) : '',
+      progress.stage === 'file-check' ? (progress.fileExists ? 'временный файл найден' : 'временный файл отсутствует') : '',
+      progress.fileBytes ? 'размер на диске ' + formatBytes(progress.fileBytes) : '',
       progress.bytesReceived ? 'загружено ' + formatBytes(progress.bytesReceived) : (progress.bytesProcessed ? formatBytes(progress.bytesProcessed) : ''),
       progress.parseBytes ? 'прочитано ' + formatBytes(progress.parseBytes) : '',
       (progress.channels || 0) + ' каналов · ' + (progress.programmes || 0) + ' передач',
