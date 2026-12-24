@@ -1,13 +1,13 @@
 name: Respos storage cleaner IPK
 on:
   push:
-    branches: [russian-epg]
+    branches: [cleaner-ipk]
     paths:
       - 'cleanup/**'
       - '.github/workflows/cleanup-ipk.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build-cleaner:
     runs-on: ubuntu-latest
@@ -30,3 +30,11 @@ jobs:
           path: out/*.ipk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish direct IPK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="respos-cleaner-20261224-1"
+          gh release create "$TAG" out/*.ipk \
+            --title "Respos Storage Cleaner test 1" \
+            --notes "Test IPK. Attempts to remove only /media/internal/respos and /media/internal/respos-epg."
