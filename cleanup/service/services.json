@@ -1,0 +1,10 @@
+{
+  "id": "io.github.pustal.prosperlgtv.service",
+  "description": "Respos storage cleanup service",
+  "services": [
+    {
+      "name": "io.github.pustal.prosperlgtv.service",
+      "description": "Removes only Respos data directories"
+    }
+  ]
+}
