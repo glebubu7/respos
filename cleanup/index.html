@@ -6,8 +6,10 @@
 <title>Respos Storage Cleaner</title>
 <style>
 *{box-sizing:border-box}body{margin:0;padding:28px;background:#10151d;color:#fff;font:22px Arial,sans-serif}
-h1{font-size:34px;margin:0 0 20px}p{line-height:1.4}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#202a38;padding:16px;border-radius:8px;font-size:18px}
-button{display:block;width:100%;max-width:620px;min-height:76px;margin:24px 0;padding:18px;font-size:25px;font-weight:bold;color:#fff;background:#1769aa;border:0;border-radius:8px}
+h1{font-size:34px;margin:0 0 20px}p{line-height:1.4}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#202a38;padding:16px;border-radius:8px;font-size:18px}
+button{display:block;width:100%;max-width:900px;min-height:90px;margin:24px 0;padding:18px;font-size:25px;font-weight:bold;color:#fff;background:#087cbd;border:4px solid transparent;border-radius:8px}
+button:focus,button.focused{outline:0;border:4px solid #fff;background:#00a9df;box-shadow:0 0 0 5px #00a9df}
 button:disabled{opacity:.55}#out{min-height:100px}
 </style>
 <script src="webOSTV.js" charset="utf-8"></script>
@@ -17,25 +19,28 @@ button:disabled{opacity:.55}#out{min-height:100px}
 <p>Будут проверены и удалены только эти каталоги:</p>
 <pre>/media/internal/respos
 /media/internal/respos-epg</pre>
-<button id="cleanBtn" type="button">Проверить и очистить</button>
-<pre id="out">Приложение запущено. Нажмите кнопку.</pre>
+<button id="cleanBtn" type="button" tabindex="0" autofocus>Проверить и очистить</button>
+<pre id="out" aria-live="polite">Приложение запущено. Кнопка должна быть выделена рамкой. Нажмите OK на пульте.</pre>
 <script>
 (function(){
  var btn=document.getElementById('cleanBtn');
  var out=document.getElementById('out');
+ var busy=false;
  function show(s){out.textContent=s;}
+ function focusButton(){try{btn.focus();btn.className='focused';}catch(e){}}
  function clean(){
-  btn.disabled=true;
-  show('Шаг 1/3: кнопка нажата. Проверяю API webOS…');
+  if(busy)return;
+  busy=true;btn.disabled=true;
+  show('Шаг 1/3: получено нажатие OK. Проверяю API webOS…');
   var api=window.webOS;
   if(!api||!api.service||typeof api.service.request!=='function'){
-   show('ОШИБКА: webOS.service.request недоступен.\nПроверьте, что приложение запущено именно на телевизоре LG webOS.');
-   btn.disabled=false;return;
+   show('ОШИБКА: webOS.service.request недоступен.\nНажатие с пульта работает, но API webOS не загружен.');
+   busy=false;btn.disabled=false;focusButton();return;
   }
-  show('Шаг 2/3: API доступен. Отправляю запрос службе Respos Cleaner…');
+  show('Шаг 2/3: API доступен. Отправляю запрос службе…');
   var finished=false;
   var timer=setTimeout(function(){
-   if(!finished){finished=true;show('ТАЙМ-АУТ: служба не ответила за 25 секунд. Возможно, служба не установлена или не запущена.');btn.disabled=false;}
+   if(!finished){finished=true;show('ТАЙМ-АУТ: служба не ответила за 25 секунд.');busy=false;btn.disabled=false;focusButton();}
   },25000);
   try{
    api.service.request('luna://io.github.pustal.prosperlgtv.service',{
@@ -45,16 +50,31 @@ button:disabled{opacity:.55}#out{min-height:100px}
      var lines=['Ответ службы получен.'];
      if(r&&r.results){r.results.forEach(function(x){lines.push('',x.path,'Существует: '+(x.exists?'да':'нет'),'Удалено: '+(x.deleted?'да':'нет'),x.error?'Ошибка: '+x.error:'');});}
      else lines.push(JSON.stringify(r,null,2));
-     show(lines.join('\n'));btn.disabled=false;
+     show(lines.join('\n'));busy=false;btn.disabled=false;focusButton();
     },
     onFailure:function(e){
      if(finished)return;finished=true;clearTimeout(timer);
-     show('ОШИБКА ВЫЗОВА СЛУЖБЫ:\n'+JSON.stringify(e,null,2));btn.disabled=false;
+     show('ОШИБКА ВЫЗОВА СЛУЖБЫ:\n'+JSON.stringify(e,null,2));busy=false;btn.disabled=false;focusButton();
     }
    });
-  }catch(e){clearTimeout(timer);finished=true;show('ИСКЛЮЧЕНИЕ JAVASCRIPT:\n'+(e.stack||e.message||String(e)));btn.disabled=false;}
+  }catch(e){clearTimeout(timer);finished=true;show('ИСКЛЮЧЕНИЕ JAVASCRIPT:\n'+(e.stack||e.message||String(e)));busy=false;btn.disabled=false;focusButton();}
  }
  btn.addEventListener('click',clean);
+ btn.addEventListener('keydown',function(e){
+  var k=e.key||e.keyCode;
+  if(k==='Enter'||k===' '||k==='OK'||k===13||k===32||k===461){
+   e.preventDefault();e.stopPropagation();clean();
+  }
+ });
+ document.addEventListener('keydown',function(e){
+  var k=e.key||e.keyCode;
+  if(k==='ArrowUp'||k==='ArrowDown'||k===38||k===40){e.preventDefault();focusButton();}
+  if(k==='Enter'||k==='OK'||k===13||k===461){
+   if(document.activeElement!==btn){e.preventDefault();focusButton();clean();}
+  }
+ },true);
+ window.addEventListener('load',function(){setTimeout(focusButton,300);setTimeout(focusButton,1200);});
+ focusButton();
 })();
 </script>
 </body>
