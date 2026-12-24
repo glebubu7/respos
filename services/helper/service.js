@@ -370,7 +370,12 @@ service.register('epgImport', function (message) {
   var bytesReceived = 0;
   var channelCount = 0;
   var programmeCount = 0;
+  var storedChannels = 0;
+  var storedProgrammes = 0;
+  var parseBytes = 0;
+  var downloadedFileBytes = 0;
   var failed = false;
+  var failedStage = 'download';
   var output = null;
   var input = null;
 
@@ -382,8 +387,14 @@ service.register('epgImport', function (message) {
       done: !!done,
       stage: stage,
       bytesProcessed: bytesReceived,
+      bytesReceived: bytesReceived,
+      fileBytes: downloadedFileBytes,
+      parseBytes: parseBytes,
       channels: channelCount,
-      programmes: programmeCount
+      programmes: programmeCount,
+      storedChannels: storedChannels,
+      storedProgrammes: storedProgrammes,
+      message: stage === 'download-complete' ? 'Файл загружен и сохранён на ТВ' : ''
     });
   }
 
@@ -392,17 +403,19 @@ service.register('epgImport', function (message) {
     failed = true;
     if (input) { input.destroy(); input = null; }
     if (output) { output.destroy(); output = null; }
+    reportProgress('error', true);
     removeTree(generationDir, function () {
       removeTree(tempFile, function () {
         delete activeEpgImports[importKey];
-        fail(message, err);
+        message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes });
       });
     });
   }
 
   function beginParsing() {
     if (failed) return;
-    reportProgress('parse-store', false);
+    failedStage = 'parse';
+    reportProgress('parse-start', false);
     ensureDirectory(path.join(generationDir, 'programmes'), function (genErr) {
       if (genErr) { cleanupAndFail(genErr); return; }
       fs.writeFile(path.join(generationDir, 'channels.jsonl'), '', 'utf8', function (initErr) {
@@ -416,7 +429,6 @@ service.register('epgImport', function (message) {
             if (!item.id || channelSeen[item.id]) return;
             channelSeen[item.id] = true;
             channelCount += 1;
-            if (channelCount > 20000) throw new Error('The EPG contains too many channels (limit: 20000).');
             channelBatch.push({
               id: p.sourceId + '|' + p.generation + '|' + item.id,
               sourceId: p.sourceId, generation: p.generation, channelId: item.id,
@@ -429,7 +441,6 @@ service.register('epgImport', function (message) {
             var now = Date.now();
             if (!start || !stop || stop < now - 86400000 || start > now + 7 * 86400000) return;
             programmeCount += 1;
-            if (programmeCount > 250000) throw new Error('The EPG contains too many programmes (limit: 250000).');
             programmeBatch.push({
               id: p.sourceId + '|' + p.generation + '|p' + programmeCount,
               sourceId: p.sourceId, generation: p.generation, channelId: item.channel,
@@ -457,7 +468,14 @@ service.register('epgImport', function (message) {
             if (err) { done(err); return; }
             if (i >= keys.length) { setTimeout(function () { flush(done); }, 0); return; }
             var file = keys[i++];
-            appendEpgLines(file, grouped[file], writeNext);
+            failedStage = 'store';
+            appendEpgLines(file, grouped[file], function (writeErr) {
+              if (writeErr) { writeNext(writeErr); return; }
+              if (store === 'epgChannels') storedChannels += grouped[file].length;
+              else storedProgrammes += grouped[file].length;
+              reportProgress('store', false);
+              writeNext(null);
+            });
           }
           writeNext(null);
         }
@@ -475,9 +493,11 @@ service.register('epgImport', function (message) {
           if (failed || parseFinished) return;
           input.pause();
           try {
+            parseBytes = input.bytesRead || (parseBytes + Buffer.byteLength(chunk, 'utf8'));
+            failedStage = 'parse';
             parser.feed(chunk);
             if (channelBatch.length >= 250 || programmeBatch.length >= 250) {
-              reportProgress('parse-store', false);
+              reportProgress('parse', false);
             }
           } catch (parseErr) {
             parseFailure(parseErr);
@@ -491,6 +511,8 @@ service.register('epgImport', function (message) {
         input.on('end', function () {
           if (failed || parseFinished) return;
           try {
+            failedStage = 'validate';
+            reportProgress('validate', false);
             var stats = parser.finish();
             if (!stats.channels) throw new Error('The EPG file contains no valid channels.');
             if (!programmeCount) throw new Error('The EPG file contains channels but no usable programmes.');
@@ -499,12 +521,16 @@ service.register('epgImport', function (message) {
             if (writeErr) { parseFailure(writeErr); return; }
             parseFinished = true;
             input = null;
-            fs.unlink(tempFile, function () {
+            failedStage = 'complete';
+            reportProgress('complete', true);
+            fs.unlink(tempFile, function (unlinkErr) {
+              if (unlinkErr && unlinkErr.code !== 'ENOENT') { cleanupAndFail(unlinkErr); return; }
               delete activeEpgImports[importKey];
               message.respond({
                 returnValue: true, done: true, progress: true, stage: 'complete', generation: p.generation,
                 channels: channelCount, programmes: programmeCount,
-                bytesReceived: bytesReceived, validated: true
+                storedChannels: storedChannels, storedProgrammes: storedProgrammes,
+                bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, parseBytes: parseBytes, validated: true
               });
             });
           });
@@ -519,10 +545,11 @@ service.register('epgImport', function (message) {
       if (removeErr) { delete activeEpgImports[importKey]; respondEpgError(message, removeErr); return; }
       output = fs.createWriteStream(tempFile, { flags: 'w' });
       output.on('error', cleanupAndFail);
+      failedStage = 'download';
       reportProgress('download', false);
       net.fetchEpg(p.url, {
-        maxBytes: p.maxBytes || 134217728,
-        maxArchiveBytes: p.maxArchiveBytes || 33554432,
+        maxBytes: 0,
+        maxArchiveBytes: 0,
         timeoutMs: 180000,
         chunkChars: 128 * 1024
       }, function (chunk, resume) {
@@ -543,8 +570,12 @@ service.register('epgImport', function (message) {
         output.end();
         output.once('finish', function () {
           output = null;
-          reportProgress('download-complete', false);
-          beginParsing();
+          fs.stat(tempFile, function (statErr, stat) {
+            if (statErr) { cleanupAndFail(statErr); return; }
+            downloadedFileBytes = stat.size;
+            reportProgress('download-complete', false);
+            beginParsing();
+          });
         });
       });
     });

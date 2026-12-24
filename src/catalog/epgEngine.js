@@ -52,6 +52,11 @@ function publishEpgProgress(source, progress) {
     bytesProcessed: Number(progress.bytesProcessed) || 0,
     channels: Number(progress.channels) || 0,
     programmes: Number(progress.programmes) || 0,
+    storedChannels: Number(progress.storedChannels) || 0,
+    storedProgrammes: Number(progress.storedProgrammes) || 0,
+    fileBytes: Number(progress.fileBytes) || 0,
+    parseBytes: Number(progress.parseBytes) || 0,
+    message: progress.message || '',
   } : null;
   epgProgressListeners.slice().forEach((listener) => {
     try { listener(source.id, value); } catch (error) { console.warn('EPG progress listener failed', error); }
@@ -380,7 +385,7 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
   const parser = new XMLTVStreamParser({}, {
     channel(id, item) {
       if (channelIds[id]) return;
-      if (channelSequence >= MAX_CHANNELS) throw new Error('The EPG contains too many channels (limit: ' + MAX_CHANNELS + ').');
+      if (!FILE_STORAGE_AVAILABLE && channelSequence >= MAX_CHANNELS) throw new Error('The EPG contains too many channels (limit: ' + MAX_CHANNELS + ').');
       channelIds[id] = true;
       channelSequence += 1;
       const names = [item.name].concat(item.aliases || []).filter(Boolean);
@@ -403,7 +408,7 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
       // main protection against QuotaExceededError on TVs with small storage.
       if (stop < now - EPG_PAST_WINDOW_MS || start > now + EPG_FUTURE_WINDOW_MS) return;
 
-      if (programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes (limit: ' + MAX_PROGRAMMES + ').');
+      if (!FILE_STORAGE_AVAILABLE && programmeSequence >= MAX_PROGRAMMES) throw new Error('The EPG contains too many programmes (limit: ' + MAX_PROGRAMMES + ').');
       const title = String(item.title || '').slice(0, MAX_TITLE_LENGTH);
       const record = {
         start,
@@ -437,8 +442,8 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
         sourceId: source.id,
         generation,
         keepGeneration: previous && previous.storage === 'file' ? previous.generation : '',
-        maxBytes: 128 * 1024 * 1024,
-        maxArchiveBytes: 32 * 1024 * 1024,
+        maxBytes: 0,
+        maxArchiveBytes: 0,
       }, (message) => {
         if (message.progress) publishEpgProgress(source, message);
         if (message.done) {
@@ -471,7 +476,9 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
       await flushPending(true);
     }
 
+    publishEpgProgress(source, { stage: 'activation', channels: counts.channels, programmes: counts.programmes, storedChannels: counts.channels, storedProgrammes: counts.programmes, bytesProcessed: 0 });
     await activateGeneration(source.id, generation, counts, fileStorage ? 'file' : 'indexeddb');
+    publishEpgProgress(source, { stage: 'activated', channels: counts.channels, programmes: counts.programmes, storedChannels: counts.channels, storedProgrammes: counts.programmes, bytesProcessed: 0 });
     // Once the file generation is active, reclaim stale IndexedDB EPG rows
     // left by earlier interrupted imports. The active file generation itself
     // is represented by metadata only and is never deleted by this sweep.
@@ -483,7 +490,6 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
     }
 
     delete sourceErrors[source.id];
-    publishEpgProgress(source, null);
     return {
       sourceId: source.id,
       generation,
@@ -493,7 +499,7 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
     };
   } catch (error) {
     const message = error && error.message ? error.message : String(error);
-    publishEpgProgress(source, null);
+    publishEpgProgress(source, { stage: 'error', message, channels: channelSequence, programmes: programmeSequence });
     // Remove an incomplete generation before retrying. The active generation
     // pointer is untouched, so the last known-good guide remains available.
     await removeGeneration(source.id, generation, fileStorage ? 'file' : 'indexeddb').catch(() => {});

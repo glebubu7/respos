@@ -311,8 +311,8 @@ function extractZipXml(archive, maxBytes) {
  * GZIP remains streamed; ZIP is integrity-checked before XML is delivered.
  */
 function fetchEpg(url, opts, onChunk, cb) {
-  var maxBytes = opts.maxBytes || 128 * 1024 * 1024;
-  var maxArchiveBytes = opts.maxArchiveBytes || 32 * 1024 * 1024;
+  var maxBytes = opts.maxBytes === 0 ? Infinity : (opts.maxBytes || 128 * 1024 * 1024);
+  var maxArchiveBytes = opts.maxArchiveBytes === 0 ? Infinity : (opts.maxArchiveBytes || 32 * 1024 * 1024);
   var chunkChars = opts.chunkChars || 128 * 1024;
   var headers = {
     'User-Agent': opts.userAgent || 'Respos (webOS)',
@@ -431,7 +431,7 @@ function fetchEpg(url, opts, onChunk, cb) {
 
       if (isZip) {
         if (first.length > maxArchiveBytes) {
-          finish(netError('too-big', 'The EPG ZIP archive exceeds the 32 MB limit.'));
+          finish(netError('too-big', 'The EPG ZIP archive exceeds the configured safety limit.'));
           return;
         }
         var zipParts = [first];
@@ -457,7 +457,7 @@ function fetchEpg(url, opts, onChunk, cb) {
             if (finished) return;
             zipBytes += data.length;
             if (zipBytes > maxArchiveBytes) {
-              finish(netError('too-big', 'The EPG ZIP archive exceeds the 32 MB limit.'));
+              finish(netError('too-big', 'The EPG ZIP archive exceeds the configured safety limit.'));
               return;
             }
             zipParts.push(data);
