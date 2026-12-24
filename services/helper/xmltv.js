@@ -111,6 +111,11 @@ XmltvParser.prototype.addText = function (value, cdata) {
 
 XmltvParser.prototype.process = function (final) {
   var lt, amp, safe, end, quote, subsetDepth, i, c, raw;
+  // XMLTV feeds may begin with a UTF-8 BOM. It is not XML whitespace and
+  // must be removed before checking for the <tv> root element.
+  if (!this.rootSeen && this.buffer.charAt(0) === '\uFEFF') {
+    this.buffer = this.buffer.slice(1);
+  }
   while (this.buffer.length) {
     lt = this.buffer.indexOf('<');
     if (lt < 0) {
