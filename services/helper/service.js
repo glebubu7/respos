@@ -455,7 +455,7 @@ service.register('epgImport', function (message) {
           var i = 0;
           function writeNext(err) {
             if (err) { done(err); return; }
-            if (i >= keys.length) { setImmediate(function () { flush(done); }); return; }
+            if (i >= keys.length) { setTimeout(function () { flush(done); }, 0); return; }
             var file = keys[i++];
             appendEpgLines(file, grouped[file], writeNext);
           }
