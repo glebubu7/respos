@@ -29,7 +29,7 @@ test('helper XMLTV parser accepts fragmented XML and split entities', () => {
 test('helper XMLTV parser accepts a UTF-8 BOM before the XML declaration', () => {
   const channels = [];
   const parser = new XmltvParser({ onChannel: (item) => channels.push(item) });
-  parser.feed('\\uFEFF<?xml version="1.0" encoding="UTF-8"?>\\n<tv><channel id="one"><display-name>One</display-name></channel></tv>');
+  parser.feed('\uFEFF<?xml version="1.0" encoding="UTF-8"?>\\n<tv><channel id="one"><display-name>One</display-name></channel></tv>');
   assert.deepEqual(parser.finish(), { channels: 1, programmes: 0 });
   assert.equal(channels[0].id, 'one');
 });
@@ -51,8 +51,8 @@ test('XMLTV timezone offsets are converted to UTC milliseconds', () => {
 test('helper EPG storage does not depend on setImmediate in webOS service runtime', async () => {
   const fs = await import('node:fs/promises');
   const service = await fs.readFile(new URL('../services/helper/service.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(service, /\\bsetImmediate\\s*\\(/);
-  assert.match(service, /setTimeout\\(function \\(\\) \\{ flush\\(done\\); \\}, 0\\)/);
+  assert.doesNotMatch(service, /\bsetImmediate\s*\(/);
+  assert.match(service, /setTimeout\(function \(\) \{ flush\(done\); \}, 0\)/);
 });
 
 test('helper parser stays within the ES5 syntax accepted by older webOS services', async () => {
