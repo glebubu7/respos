@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Respos Storage Cleaner</title>
+<style>body{background:#10151d;color:#fff;font:28px Arial;padding:5vw}button{font-size:28px;padding:22px;margin:18px 0}pre{white-space:pre-wrap;font-size:22px}</style></head>
+<body><h1>Очистка Respos</h1><p>Будут удалены только каталоги:</p><pre>/media/internal/respos
+/media/internal/respos-epg</pre><button onclick="clean()">Проверить и очистить</button><pre id="out">Нажмите кнопку для запуска.</pre>
+<script>
+function clean(){
+ var out=document.getElementById('out'); out.textContent='Запрос очистки…';
+ if(!window.webOS||!webOS.service){out.textContent='Ошибка: webOS service API недоступен.';return;}
+ webOS.service.request('luna://io.github.pustal.prosperlgtv.service/cleanup',{
+  method:'cleanup',parameters:{},onSuccess:function(r){out.textContent=JSON.stringify(r,null,2);},
+  onFailure:function(e){out.textContent='Ошибка службы: '+JSON.stringify(e);}
+ });
+}
+</script></body></html>
