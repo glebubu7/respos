@@ -389,6 +389,7 @@ service.register('epgImport', function (message) {
       bytesProcessed: bytesReceived,
       bytesReceived: bytesReceived,
       fileBytes: downloadedFileBytes,
+      fileExists: downloadedFileBytes > 0,
       parseBytes: parseBytes,
       channels: channelCount,
       programmes: programmeCount,
@@ -407,7 +408,7 @@ service.register('epgImport', function (message) {
     removeTree(generationDir, function () {
       removeTree(tempFile, function () {
         delete activeEpgImports[importKey];
-        message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes });
+        message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, fileExists: downloadedFileBytes > 0, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes });
       });
     });
   }
@@ -571,7 +572,12 @@ service.register('epgImport', function (message) {
           fs.stat(tempFile, function (statErr, stat) {
             if (statErr) { cleanupAndFail(statErr); return; }
             downloadedFileBytes = stat.size;
-            reportProgress('download-complete', false);
+            failedStage = 'file-check';
+            if (!stat.isFile() || downloadedFileBytes <= 0) {
+              cleanupAndFail(new Error('Временный XMLTV-файл отсутствует или пуст.'));
+              return;
+            }
+            reportProgress('file-check', false);
             beginParsing();
           });
         });
