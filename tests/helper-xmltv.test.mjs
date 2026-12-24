@@ -75,3 +75,18 @@ test('helper parser stays within the ES5 syntax accepted by older webOS services
   assert.doesNotMatch(parser, /=>|\b(?:const|let|class)\s+[A-Za-z_$]/);
   assert.doesNotMatch(service, /=>|\b(?:const|let|class)\s+[A-Za-z_$]/);
 });
+
+
+test('XMLTV import verifies the temporary file exists and reports its on-disk size before parsing', async () => {
+  const fs = await import('node:fs/promises');
+  const service = await fs.readFile(new URL('../services/helper/service.js', import.meta.url), 'utf8');
+  const engine = await fs.readFile(new URL('../src/catalog/epgEngine.js', import.meta.url), 'utf8');
+  const settings = await fs.readFile(new URL('../src/screens/settings.js', import.meta.url), 'utf8');
+  assert.match(service, /fs\.stat\(tempFile/);
+  assert.match(service, /failedStage = 'file-check'/);
+  assert.match(service, /!stat\.isFile\(\) \|\| downloadedFileBytes <= 0/);
+  assert.match(service, /reportProgress\('file-check', false\)/);
+  assert.match(engine, /fileExists: progress\.fileExists === true/);
+  assert.match(settings, /Проверка временного файла/);
+  assert.match(settings, /размер на диске/);
+});
