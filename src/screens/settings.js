@@ -55,7 +55,19 @@ export class SettingsScreen extends Screen {
     onEpgProgress((sourceId, progress) => {
       this.epgProgressState = progress;
       if (progress) {
-        this.epgDiagnostic = { at: Date.now(), stage: progress.stage, sourceName: progress.sourceName, bytesReceived: progress.bytesReceived || progress.bytesProcessed || 0, fileBytes: progress.fileBytes || 0, parseBytes: progress.parseBytes || 0, channels: progress.channels || 0, programmes: progress.programmes || 0, storedChannels: progress.storedChannels || 0, storedProgrammes: progress.storedProgrammes || 0, message: progress.message || '' };
+        const previousDiagnostic = this.epgDiagnostic || {};
+        this.epgDiagnostic = {
+          at: Date.now(), stage: progress.stage || previousDiagnostic.stage,
+          sourceName: progress.sourceName || previousDiagnostic.sourceName,
+          bytesReceived: progress.bytesReceived || progress.bytesProcessed || previousDiagnostic.bytesReceived || 0,
+          fileBytes: progress.fileBytes || previousDiagnostic.fileBytes || 0,
+          parseBytes: progress.parseBytes || previousDiagnostic.parseBytes || 0,
+          channels: progress.channels || previousDiagnostic.channels || 0,
+          programmes: progress.programmes || previousDiagnostic.programmes || 0,
+          storedChannels: progress.storedChannels || previousDiagnostic.storedChannels || 0,
+          storedProgrammes: progress.storedProgrammes || previousDiagnostic.storedProgrammes || 0,
+          message: progress.message || previousDiagnostic.message || ''
+        };
         this.saveEpgDiagnostic();
       }
       if (this.section === 'settings') this.render();
