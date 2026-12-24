@@ -18,25 +18,23 @@ jobs:
           node-version: 20
       - name: Install webOS CLI
         run: npm install --global @webos-tools/cli@3.2.6
-      - name: Package cleaner app and service
+      - name: Package cleaner
         run: |
           mkdir -p out
           cp assets/icons/icon.png cleanup/icon.png
           ares-package cleanup cleanup/service -o out
-          echo "Generated package:"
           ls -lh out/*.ipk
           test -s "$(find out -maxdepth 1 -name '*.ipk' | head -n 1)"
       - uses: actions/upload-artifact@v4
         with:
-          name: Respos-Cleaner-1.2.1
+          name: Respos-Cleaner-1.2.2
           path: out/*.ipk
           if-no-files-found: error
           retention-days: 30
-      - name: Publish direct IPK download
+      - name: Publish IPK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="respos-cleaner-20261224-2"
-          gh release create "$TAG" out/*.ipk \
-            --title "Respos Storage Cleaner 1.2.1" \
-            --notes "Cleaner 1.2.1: fixes webOS API loading and adds visible diagnostics. The IPK includes the app and its Luna service."
+          gh release create "respos-cleaner-20261224-3" out/*.ipk \
+            --title "Respos Storage Cleaner 1.2.2" \
+            --notes "Improved LG webOS Magic Remote focus handling and OK key activation; visible diagnostics retained."
