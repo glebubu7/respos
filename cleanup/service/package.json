@@ -1,6 +1,6 @@
 {
   "name": "io.github.pustal.prosperlgtv.service",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "main": "service.js",
   "private": true
 }
