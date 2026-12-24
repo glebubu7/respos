@@ -27,7 +27,7 @@ jobs:
           test -s "$(find out -maxdepth 1 -name '*.ipk' | head -n 1)"
       - uses: actions/upload-artifact@v4
         with:
-          name: Respos-Cleaner-1.2.3
+          name: Respos-Cleaner-1.2.4
           path: out/*.ipk
           if-no-files-found: error
           retention-days: 30
@@ -35,6 +35,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "respos-cleaner-20261224-4" out/*.ipk \
-            --title "Respos Storage Cleaner 1.2.3" \
-            --notes "Uses native PalmServiceBridge to call the Luna cleanup service; includes visible diagnostics."
+          gh release create "respos-cleaner-20261224-5" out/*.ipk \
+            --title "Respos Storage Cleaner 1.2.4" \
+            --notes "Diagnostic build: reports service uid/gid and target directory ownership alongside deletion errors."
