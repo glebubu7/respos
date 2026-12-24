@@ -29,7 +29,7 @@ test('helper XMLTV parser accepts fragmented XML and split entities', () => {
 test('helper XMLTV parser accepts a UTF-8 BOM before the XML declaration', () => {
   const channels = [];
   const parser = new XmltvParser({ onChannel: (item) => channels.push(item) });
-  parser.feed('\uFEFF<?xml version="1.0" encoding="UTF-8"?>\\n<tv><channel id="one"><display-name>One</display-name></channel></tv>');
+  parser.feed('\uFEFF<?xml version="1.0" encoding="UTF-8"?>\n<tv><channel id="one"><display-name>One</display-name></channel></tv>');
   assert.deepEqual(parser.finish(), { channels: 1, programmes: 0 });
   assert.equal(channels[0].id, 'one');
 });
