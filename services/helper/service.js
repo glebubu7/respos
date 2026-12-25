@@ -62,6 +62,21 @@ var EPG_ROOT = path.join(EPG_TEMP_ROOT, 'epg');
 function epgKey(value) {
   return crypto.createHash('sha1').update(String(value || '')).digest('hex');
 }
+
+// Programme index uses 64 append-only shards instead of one file per channel.
+// This cuts hundreds of thousands of tiny filesystem appends to a few thousand
+// larger writes while keeping each channel lookup limited to one small shard.
+var EPG_PROGRAMME_SHARDS = 64;
+function epgProgrammeShard(channelId) {
+  var value = String(channelId || '');
+  var hash = 2166136261;
+  var i;
+  for (i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = (hash * 16777619) >>> 0;
+  }
+  return hash % EPG_PROGRAMME_SHARDS;
+}
 function epgSourceDir(sourceId) {
   if (!sourceId) throw new Error('EPG source ID is required.');
   return path.join(EPG_ROOT, epgKey(sourceId));
@@ -284,13 +299,31 @@ service.register('epgReadChannels', function (message) {
 service.register('epgReadProgrammes', function (message) {
   var p = message.payload || {};
   if (!p.channelId) { message.respond({ returnValue: true, records: [] }); return; }
-  var file;
+  var dir;
+  var shardFile;
+  var legacyFile;
   try {
-    file = path.join(epgGenerationDir(p.sourceId, p.generation), 'programmes', epgKey(p.channelId) + '.jsonl');
+    dir = path.join(epgGenerationDir(p.sourceId, p.generation), 'programmes');
+    shardFile = path.join(dir, 'shard-' + epgProgrammeShard(p.channelId) + '.jsonl');
+    legacyFile = path.join(dir, epgKey(p.channelId) + '.jsonl');
   } catch (e) { respondEpgError(message, e); return; }
-  readEpgLines(file, function (err, rows) {
+  readEpgLines(shardFile, function (err, rows) {
     if (err) { respondEpgError(message, err); return; }
-    message.respond({ returnValue: true, records: rows });
+    // Empty shard means this is probably an older per-channel index; retain
+    // compatibility until the next successful import creates the new format.
+    if (!rows.length) {
+      readEpgLines(legacyFile, function (legacyErr, legacyRows) {
+        if (legacyErr) { respondEpgError(message, legacyErr); return; }
+        message.respond({ returnValue: true, records: legacyRows });
+      });
+      return;
+    }
+    var matched = [];
+    var i;
+    for (i = 0; i < rows.length; i += 1) {
+      if (rows[i].channelId === p.channelId) matched.push(rows[i]);
+    }
+    message.respond({ returnValue: true, records: matched });
   });
 });
 
@@ -542,16 +575,17 @@ service.register('epgImport', function (message) {
         });
 
         function flush(done) {
-          var records = channelBatch.splice(0, 250);
+          var records = channelBatch.splice(0, 1000);
           var store = 'epgChannels';
-          if (!records.length) { records = programmeBatch.splice(0, 250); store = 'epg'; }
+          // Larger batches amortise filesystem and JSON serialisation overhead.
+          if (!records.length) { records = programmeBatch.splice(0, 4000); store = 'epg'; }
           if (!records.length) { done(null); return; }
           var grouped = Object.create(null);
           var keys = [];
           records.forEach(function (record) {
             var file = store === 'epgChannels'
               ? path.join(generationDir, 'channels.jsonl')
-              : path.join(generationDir, 'programmes', epgKey(record.channelId) + '.jsonl');
+              : path.join(generationDir, 'programmes', 'shard-' + epgProgrammeShard(record.channelId) + '.jsonl');
             if (!grouped[file]) { grouped[file] = []; keys.push(file); }
             grouped[file].push(record);
           });
