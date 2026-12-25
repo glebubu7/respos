@@ -589,20 +589,42 @@ service.register('epgImport', function (message) {
             if (!grouped[file]) { grouped[file] = []; keys.push(file); }
             grouped[file].push(record);
           });
-          var i = 0;
+          // Write a small number of independent shards concurrently. Serial
+          // writes made a 4,000-programme batch wait for up to 64 filesystem
+          // callbacks on older webOS devices.
+          var nextIndex = 0;
+          var activeWrites = 0;
+          var completedWrites = 0;
+          var writeFailed = false;
+          var maxParallelWrites = 4;
           function writeNext(err) {
-            if (err) { done(err); return; }
-            if (i >= keys.length) { setTimeout(function () { flush(done); }, 0); return; }
-            var file = keys[i++];
-            failedStage = 'store';
-            appendEpgLines(file, grouped[file], function (writeErr) {
-              if (writeErr) { writeNext(writeErr); return; }
-              if (store === 'epgChannels') storedChannels += grouped[file].length;
-              else storedProgrammes += grouped[file].length;
-              reportProgress('store', false);
-              writeNext(null);
-            });
+            if (err && !writeFailed) {
+              writeFailed = true;
+              done(err);
+              return;
+            }
+            if (writeFailed) return;
+            if (completedWrites >= keys.length) {
+              setTimeout(function () { flush(done); }, 0);
+              return;
+            }
+            while (activeWrites < maxParallelWrites && nextIndex < keys.length) {
+              (function (file) {
+                activeWrites += 1;
+                failedStage = 'store';
+                appendEpgLines(file, grouped[file], function (writeErr) {
+                  activeWrites -= 1;
+                  if (writeErr) { writeNext(writeErr); return; }
+                  if (store === 'epgChannels') storedChannels += grouped[file].length;
+                  else storedProgrammes += grouped[file].length;
+                  completedWrites += 1;
+                  reportProgress('store', false);
+                  writeNext(null);
+                });
+              }(keys[nextIndex++]));
+            }
           }
+          if (!keys.length) { setTimeout(function () { flush(done); }, 0); return; }
           writeNext(null);
         }
 
@@ -613,7 +635,10 @@ service.register('epgImport', function (message) {
           cleanupAndFail(err);
         }
 
-        input = fs.createReadStream(tempFile, { encoding: 'utf8', highWaterMark: 4 * 1024 * 1024 });
+        // Keep synchronous parser work bounded on the TV's single JS service
+        // event loop. 4 MB chunks starved Luna progress updates and made the
+        // import look frozen on slower webOS 4 hardware.
+        input = fs.createReadStream(tempFile, { encoding: 'utf8', highWaterMark: 256 * 1024 });
         input.on('error', parseFailure);
         input.on('data', function (chunk) {
           if (failed || parseFinished) return;
