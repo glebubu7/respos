@@ -63,6 +63,8 @@ export class SettingsScreen extends Screen {
           at: Date.now(), stage: progress.stage || previousDiagnostic.stage,
           sourceName: progress.sourceName || previousDiagnostic.sourceName,
           bytesReceived: progress.bytesReceived || progress.bytesProcessed || previousDiagnostic.bytesReceived || 0,
+          bytesWritten: progress.bytesWritten || previousDiagnostic.bytesWritten || 0,
+          writePendingBytes: progress.writePendingBytes || 0,
           fileBytes: progress.fileBytes || previousDiagnostic.fileBytes || 0,
           fileExists: progress.fileExists === true || previousDiagnostic.fileExists === true,
           storageFreeBytes: progress.storageFreeBytes || previousDiagnostic.storageFreeBytes || 0,
@@ -150,6 +152,7 @@ export class SettingsScreen extends Screen {
       starting: 'Подготовка источника',
       'storage-check': 'Проверка свободного места',
       download: 'Загрузка XML',
+      'save-xml': 'Запись XML на диск',
       'file-check': 'Проверка временного файла',
       'download-complete': 'Загрузка XML завершена',
       'parse-start': 'Начало разбора XML',
@@ -167,6 +170,8 @@ export class SettingsScreen extends Screen {
       ['Текущий этап', stageNames[progress.stage] || progress.stage || 'Ожидание'],
     ];
     const bytes = Number(progress.bytesReceived || progress.bytesProcessed || 0);
+    const bytesWritten = Number(progress.bytesWritten || 0);
+    const writePendingBytes = Number(progress.writePendingBytes || 0);
     const fileBytes = Number(progress.fileBytes || 0);
     const finished = progress.stage === 'complete' || progress.stage === 'activated';
     const failed = progress.stage === 'error';
@@ -174,13 +179,15 @@ export class SettingsScreen extends Screen {
     const failureStage = failureMatch ? failureMatch[1] : '';
     const isFailureAt = (stages) => failed && stages.indexOf(failureStage) >= 0;
     const downloadStages = ['download'];
-    const saveStages = ['file-check'];
+    const saveStages = ['save-xml', 'file-check'];
     const parseStages = ['parse', 'parse-start', 'validate'];
     const storeStages = ['store', 'measure-index', 'complete'];
     const downloadDone = ['file-check', 'parse-start', 'parse', 'store', 'validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0 || (failed && !isFailureAt(downloadStages) && bytes > 0);
-    lines.push(['1. Загрузка XML', isFailureAt(downloadStages) ? 'ОШИБКА' : downloadDone ? 'ОК — ' + formatBytes(bytes) : progress.stage === 'download' ? 'В ПРОЦЕССЕ — ' + formatBytes(bytes) : 'ОЖИДАНИЕ']);
+    lines.push(['1. Загрузка XML', isFailureAt(downloadStages) ? 'ОШИБКА' : downloadDone ? 'ОК — ' + formatBytes(bytes) : progress.stage === 'download' || progress.stage === 'save-xml' ? 'В ПРОЦЕССЕ — ' + formatBytes(bytes) : 'ОЖИДАНИЕ']);
     const fileSaved = progress.fileExists === true || fileBytes > 0;
-    lines.push(['2. Сохранение XML на ТВ', fileSaved ? (isFailureAt(downloadStages) ? 'ЧАСТИЧНЫЙ ФАЙЛ — ' : 'ОК — ') + formatBytes(fileBytes || bytes) : isFailureAt(saveStages) ? 'ОШИБКА' : failed && failureStage && failureStage !== 'storage-check' ? 'ОК' : 'ОЖИДАНИЕ']);
+    const writeState = isFailureAt(saveStages) ? 'ОШИБКА ЗАПИСИ' : progress.stage === 'save-xml' ? 'ЗАПИСЬ — ' + formatBytes(bytesWritten) + ' подтверждено' : fileSaved ? 'ОК — ' + formatBytes(fileBytes || bytes) : failed && failureStage && failureStage !== 'storage-check' ? 'ОК' : 'ОЖИДАНИЕ';
+    lines.push(['2. Сохранение XML на ТВ', writeState]);
+    lines.push(['Получено по сети / записано на диск', formatBytes(bytes) + ' / ' + formatBytes(bytesWritten) + (writePendingBytes ? ' · ожидает записи ' + formatBytes(writePendingBytes) : '')]);
     const fileChecked = ['parse-start', 'parse', 'store', 'validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0 || (failed && ['parse', 'parse-start', 'store', 'validate', 'measure-index'].indexOf(failureStage) >= 0);
     lines.push(['3. Проверка и открытие XML', fileChecked ? 'ОК — файл читается' : failed && failureStage === 'file-check' ? 'ОШИБКА' : 'ОЖИДАНИЕ']);
     const parseDone = ['store', 'validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0 || (failed && ['store', 'validate', 'measure-index'].indexOf(failureStage) >= 0);
