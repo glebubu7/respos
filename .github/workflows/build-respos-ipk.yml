@@ -1,5 +1,5 @@
-name: Build Respos build052 and publish latest release
-# Build052: store source XMLTV in /tmp and build a compact sharded index with 4MB parse chunks
+name: Build Respos build053 and publish latest release
+# Build053: preserve full XML download, parse in responsive 256KB chunks and write shards concurrently
 
 on:
   workflow_dispatch:
@@ -26,7 +26,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out feature/icon-source-management
+      - name: Check out requested Respos branch
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
@@ -59,14 +59,14 @@ jobs:
           grep -q 'io.github.glebubu7.respos.service' out/package-info.txt
 
       - name: Add sequential build filename
-        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build052.ipk
+        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build053.ipk
 
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build052-fast-sharded-xmltv-index
+          name: respos-1.2.0-build053-responsive-sharded-xmltv-index
           path: |
-            out/Respos_1.2.0_build052.ipk
+            out/Respos_1.2.0_build053.ipk
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
