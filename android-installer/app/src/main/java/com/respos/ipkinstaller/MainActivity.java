@@ -1,0 +1,116 @@
+package com.respos.ipkinstaller;
+
+import android.app.*;
+import android.os.*;
+import android.content.*;
+import android.net.wifi.WifiManager;
+import android.text.format.Formatter;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.net.*;
+import java.util.concurrent.*;
+import java.util.regex.*;
+
+public class MainActivity extends Activity {
+    private EditText ipField;
+    private TextView status, log, fileLabel;
+    private ProgressBar progress;
+    private Uri selected;
+    private String selectedName = "No IPK selected";
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private static final int PICK_IPK = 41;
+    private volatile boolean serving = false;
+    private ServerSocket server;
+
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(0xff18212f);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(1); root.setPadding(24,28,24,24); root.setBackgroundColor(0xfff3f5f8);
+        TextView title = new TextView(this); title.setText("webOS IPK Installer"); title.setTextSize(24); title.setTextColor(0xff172334); title.setTypeface(null,1); root.addView(title);
+        TextView sub = new TextView(this); sub.setText("Установка IPK на телевизор LG webOS"); sub.setTextSize(14); root.addView(sub);
+        ipField = new EditText(this); ipField.setSingleLine(); ipField.setHint("IP телевизора"); ipField.setText(getPreferences(0).getString("tv_ip","192.168.1.10")); root.addView(ipField);
+        Button choose = new Button(this); choose.setText("Выбрать IPK"); root.addView(choose);
+        fileLabel = new TextView(this); fileLabel.setText(selectedName); root.addView(fileLabel);
+        Button install = new Button(this); install.setText("ОТПРАВИТЬ И УСТАНОВИТЬ"); root.addView(install);
+        progress = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal); progress.setMax(100); root.addView(progress);
+        status = new TextView(this); status.setText("Готово к подключению"); status.setTextSize(16); status.setPadding(0,16,0,8); root.addView(status);
+        ScrollView sc = new ScrollView(this); log = new TextView(this); log.setTextSize(12); log.setTextColor(0xff344054); sc.addView(log); root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(root);
+        choose.setOnClickListener(v -> { Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("application/octet-stream"); i.addCategory(Intent.CATEGORY_OPENABLE); startActivityForResult(i,PICK_IPK); });
+        install.setOnClickListener(v -> startInstall());
+    }
+
+    @Override protected void onActivityResult(int req,int res,Intent data) {
+        super.onActivityResult(req,res,data);
+        if(req==PICK_IPK && res==RESULT_OK && data!=null) {
+            selected=data.getData(); getContentResolver().takePersistableUriPermission(selected,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            selectedName=selected.getLastPathSegment(); fileLabel.setText(selectedName);
+        }
+    }
+    private void say(String s) { runOnUiThread(() -> { status.setText(s); log.append(s+"\n"); }); }
+    private void startInstall() {
+        if(selected==null){ say("Ошибка: сначала выбери IPK"); return; }
+        String ip=ipField.getText().toString().trim();
+        if(ip.isEmpty()){say("Ошибка: не указан IP телевизора");return;}
+        getPreferences(0).edit().putString("tv_ip",ip).apply();
+        progress.setProgress(0); log.setText("");
+        worker.submit(() -> {
+            try { install(ip); } catch(Exception e){ say("ОШИБКА: "+e.getMessage()); }
+            finally { stopServer(); }
+        });
+    }
+    private void install(String ip) throws Exception {
+        say("Этап 1/4: проверка Telnet 23");
+        Socket tv=new Socket(); tv.connect(new InetSocketAddress(ip,23),7000); tv.setSoTimeout(1000);
+        say("Подключение к телевизору установлено");
+        String phoneIp=wifiIp();
+        if(phoneIp==null) throw new IOException("Не удалось определить IP телефона в Wi-Fi");
+        say("Этап 2/4: подготовка передачи");
+        startServer();
+        String remote="/tmp/android-installer-"+System.currentTimeMillis()+".ipk";
+        String url="http://"+phoneIp+":18765/package.ipk";
+        say("Телефон доступен для TV по адресу "+url);
+        writeCommand(tv,"wget -q -O '"+remote+"' '"+url+"' && wc -c '"+remote+"'\n");
+        String transfer=readUntil(tv,remote,90000);
+        if(!transfer.contains(remote)) throw new IOException("Телевизор не подтвердил загрузку IPK. Ответ: "+transfer);
+        progress.setProgress(65); say("Этап 3/4: файл передан; запускаю установщик webOS");
+        String cmd="luna-send -i -f luna://com.webos.appInstallService/dev/install '{\"id\":\"com.ares.defaultName\",\"ipkUrl\":\""+remote+"\",\"subscribe\":true}'\n";
+        writeCommand(tv,cmd);
+        String result=readInstall(tv,120000);
+        if(!(result.contains("\"state\":\"installed\"") || result.contains("\"statusValue\":30"))) throw new IOException("Нет подтверждения установки. Ответ TV: "+result);
+        progress.setProgress(100); say("УСПЕШНО: webOS подтвердила установку");
+        tv.close();
+    }
+    private String wifiIp() {
+        try { WifiManager wm=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE); int x=wm.getConnectionInfo().getIpAddress(); return Formatter.formatIpAddress(x); } catch(Exception e){return null;}
+    }
+    private void startServer() throws Exception {
+        server=new ServerSocket(18765,1,InetAddress.getByName("0.0.0.0")); serving=true;
+        new Thread(() -> { try {
+            while(serving){ Socket s=server.accept(); new Thread(() -> serveFile(s)).start(); }
+        } catch(Exception ignored){} }).start();
+    }
+    private void serveFile(Socket s) {
+        try(Socket c=s; InputStream in=getContentResolver().openInputStream(selected); OutputStream out=c.getOutputStream()) {
+            BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream())); String line; while((line=r.readLine())!=null && !line.isEmpty()){}
+            long size=getContentResolver().openFileDescriptor(selected,"r").getStatSize();
+            String header="HTTP/1.1 200 OK\r\nContent-Type: application/vnd.webos.ipk\r\nContent-Length: "+size+"\r\nConnection: close\r\n\r\n";
+            out.write(header.getBytes("US-ASCII")); byte[] b=new byte[32768]; int n; long sent=0;
+            while((n=in.read(b))!=-1){out.write(b,0,n);sent+=n; final int p=size>0?(int)(sent*60/size):0; runOnUiThread(()->progress.setProgress(Math.min(60,p)));}
+            out.flush();
+        } catch(Exception e){say("Ошибка передачи: "+e.getMessage());}
+    }
+    private void stopServer(){serving=false; try{if(server!=null)server.close();}catch(Exception ignored){}}
+    private void writeCommand(Socket s,String cmd) throws Exception { s.getOutputStream().write(cmd.getBytes("UTF-8")); s.getOutputStream().flush(); }
+    private String readUntil(Socket s,String marker,int timeout) throws Exception {
+        long end=System.currentTimeMillis()+timeout; StringBuilder b=new StringBuilder(); byte[] buf=new byte[2048];
+        while(System.currentTimeMillis()<end){ try{int n=s.getInputStream().read(buf); if(n<0)break; b.append(new String(buf,0,n)); if(b.toString().contains(marker))return b.toString();}catch(SocketTimeoutException e){} }
+        return b.toString();
+    }
+    private String readInstall(Socket s,int timeout) throws Exception {
+        long end=System.currentTimeMillis()+timeout; StringBuilder b=new StringBuilder(); byte[] buf=new byte[4096];
+        while(System.currentTimeMillis()<end){ try{int n=s.getInputStream().read(buf); if(n<0)break; String part=new String(buf,0,n); b.append(part); if(part.contains("\"state\":\"installed\"") || part.contains("\"statusValue\":30") || part.contains("\"returnValue\":false")) return b.toString();}catch(SocketTimeoutException e){} }
+        return b.toString();
+    }
+}
