@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
     private static final int PICK_IPK = 41;
     private volatile boolean serving = false;
     private ServerSocket server;
+    private volatile long servedBytes = 0;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -73,12 +74,27 @@ public class MainActivity extends Activity {
         say("Подключение к телевизору установлено");
         String phoneIp=wifiIp(); if(phoneIp==null) throw new IOException("Не удалось определить IP телефона в Wi-Fi");
         say("Этап 2/4: подготовка передачи");
+        servedBytes=0;
         startServer();
         String remote="/tmp/android-installer-"+System.currentTimeMillis()+".ipk";
         String url="http://"+phoneIp+":18765/package.ipk";
         say("Передача "+(expected/1024)+" КБ на телевизор");
         writeCommand(tv,"stty -echo 2>/dev/null; wget -q -O '"+remote+"' '"+url+"'; rc=$?; bytes=$(wc -c < '"+remote+"'); echo TRANSFER_RESULT:$rc:$bytes\n");
-        String transfer=readUntil(tv,"TRANSFER_RESULT:",90000);
+        String transfer;
+        try {
+            transfer=readUntil(tv,"TRANSFER_RESULT:",90000);
+        } catch(SocketException disconnected) {
+            // Some webOS Telnet sessions are reset after wget exits. If Android
+            // served the complete package, reconnect and verify the file on TV.
+            if(servedBytes < expected) throw disconnected;
+            say("Telnet переподключение для проверки файла на TV");
+            try { tv.close(); } catch(Exception ignored) {}
+            tv=new Socket();
+            tv.connect(new InetSocketAddress(ip,23),7000);
+            tv.setSoTimeout(2000);
+            writeCommand(tv,"echo TRANSFER_RESULT:0:$(wc -c < '"+remote+"')\\n");
+            transfer=readUntil(tv,"TRANSFER_RESULT:",15000);
+        }
         if(!transfer.contains("TRANSFER_RESULT:0:")) throw new IOException("Ошибка загрузки на TV. Ответ: "+transfer);
         String resultLine=transfer.substring(transfer.indexOf("TRANSFER_RESULT:")+16).trim().split("\\s")[0];
         String[] fields=resultLine.split(":");
@@ -137,8 +153,15 @@ public class MainActivity extends Activity {
             long size=selectedSize();
             String header="HTTP/1.1 200 OK\r\nContent-Type: application/vnd.webos.ipk\r\nContent-Length: "+size+"\r\nConnection: close\r\n\r\n";
             out.write(header.getBytes("US-ASCII")); byte[] b=new byte[32768]; int n; long sent=0;
-            while((n=in.read(b))!=-1){out.write(b,0,n);sent+=n; final int p=size>0?(int)(sent*60/size):0; runOnUiThread(()->progress.setProgress(Math.min(60,p)));}
+            while((n=in.read(b))!=-1){
+                out.write(b,0,n);
+                sent+=n;
+                servedBytes=sent;
+                final int p=size>0?(int)(sent*60/size):0;
+                runOnUiThread(()->progress.setProgress(Math.min(60,p)));
+            }
             out.flush();
+            c.shutdownOutput();
         } catch(Exception e){say("Ошибка передачи: "+e.getMessage());}
     }
     private void stopServer(){serving=false; try{if(server!=null)server.close();}catch(Exception ignored){}}
