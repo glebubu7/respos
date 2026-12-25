@@ -4,8 +4,13 @@ import android.app.*;
 import android.os.*;
 import android.content.*;
 import android.net.Uri;
-import android.net.wifi.WifiManager;
-import android.text.format.Formatter;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.LinkProperties;
+import java.net.NetworkInterface;
+import java.net.Inet4Address;
+import java.util.Enumeration;
 import android.widget.*;
 import java.io.*;
 import java.net.*;
@@ -89,7 +94,38 @@ public class MainActivity extends Activity {
         tv.close();
     }
     private String wifiIp() {
-        try { WifiManager wm=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE); return Formatter.formatIpAddress(wm.getConnectionInfo().getIpAddress()); } catch(Exception e){return null;}
+        // Prefer the active Wi-Fi network's IPv4 address (works on modern Android).
+        try {
+            ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+            Network active=cm.getActiveNetwork();
+            if(active!=null) {
+                NetworkCapabilities caps=cm.getNetworkCapabilities(active);
+                if(caps!=null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    LinkProperties lp=cm.getLinkProperties(active);
+                    if(lp!=null) for(java.net.LinkAddress la:lp.getLinkAddresses()) {
+                        InetAddress a=la.getAddress();
+                        if(a instanceof Inet4Address && !a.isLoopbackAddress() && !a.isLinkLocalAddress())
+                            return a.getHostAddress();
+                    }
+                }
+            }
+        } catch(Exception ignored) {}
+        // Fallback for devices where Android does not expose Wi-Fi LinkProperties.
+        try {
+            Enumeration<NetworkInterface> all=NetworkInterface.getNetworkInterfaces();
+            while(all.hasMoreElements()) {
+                NetworkInterface ni=all.nextElement();
+                String name=ni.getName().toLowerCase(java.util.Locale.ROOT);
+                if(!(name.equals("wlan0") || name.startsWith("wlan") || name.contains("wifi"))) continue;
+                Enumeration<InetAddress> addresses=ni.getInetAddresses();
+                while(addresses.hasMoreElements()) {
+                    InetAddress a=addresses.nextElement();
+                    if(a instanceof Inet4Address && !a.isLoopbackAddress() && !a.isLinkLocalAddress())
+                        return a.getHostAddress();
+                }
+            }
+        } catch(Exception ignored) {}
+        return null;
     }
     private void startServer() throws Exception {
         server=new ServerSocket(18765,1,InetAddress.getByName("0.0.0.0")); serving=true;
