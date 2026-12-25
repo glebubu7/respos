@@ -104,7 +104,7 @@ function inspectEpgStorage(storageDir, callback) {
         });
         return;
       }
-      fs.stat(path.join(sourceDir, stale[index++]), function (statErr, stat) {
+      fs.stat(path.join(storageDir, stale[index++]), function (statErr, stat) {
         if (!statErr && stat && stat.isFile()) staleBytes += stat.size;
         statNext(null);
       });
@@ -450,7 +450,7 @@ service.register('epgImport', function (message) {
     if (output) { output.destroy(); output = null; }
     reportProgress('error', false);
     // Keep the downloaded XMLTV file after a failed import so the user can
-    // inspect its existence/size and retry parsing without downloading again.
+    // inspect its existence/size; the next attempt reuses the same fixed temp path.
     removeTree(generationDir, function () {
       delete activeEpgImports[importKey];
       message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, fileExists: tempFileExists, tempFile: tempFile, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes });
@@ -631,7 +631,7 @@ service.register('epgImport', function (message) {
         if (downloadErr) {
           // Inspect the partially downloaded file before any cleanup. This is
           // important on webOS: a transport error may happen after most of the
-          // XML has already reached persistent storage.
+          // XML has already reached the temporary filesystem.
           var failedOutput = output;
           if (failedOutput) {
             failedOutput.end(function () {
