@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
                 NetworkCapabilities caps=cm.getNetworkCapabilities(active);
                 if(caps!=null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
                     LinkProperties lp=cm.getLinkProperties(active);
-                    if(lp!=null) for(java.net.LinkAddress la:lp.getLinkAddresses()) {
+                    if(lp!=null) for(android.net.LinkAddress la:lp.getLinkAddresses()) {
                         InetAddress a=la.getAddress();
                         if(a instanceof Inet4Address && !a.isLoopbackAddress() && !a.isLinkLocalAddress())
                             return a.getHostAddress();
