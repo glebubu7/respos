@@ -163,27 +163,29 @@ export class SettingsScreen extends Screen {
     };
     const lines = [
       ['Источник', progress.sourceName || progress.sourceId || '—'],
-      ['Этап', stageNames[progress.stage] || progress.stage || 'Ожидание'],
+      ['Текущий этап', stageNames[progress.stage] || progress.stage || 'Ожидание'],
     ];
     const bytes = Number(progress.bytesReceived || progress.bytesProcessed || 0);
     const fileBytes = Number(progress.fileBytes || 0);
-    if (bytes || progress.stage === 'download') {
-      lines.push(['Загружено', formatBytes(bytes) + (fileBytes ? ' из ' + formatBytes(fileBytes) : '')]);
-    }
-    if (progress.fileExists || fileBytes) lines.push(['XML на ТВ', progress.fileExists ? 'файл сохранён' : 'подготовка файла']);
+    const finished = progress.stage === 'complete' || progress.stage === 'activated';
+    const failed = progress.stage === 'error';
+    const downloadDone = progress.stage !== 'starting' && progress.stage !== 'storage-check' && progress.stage !== 'download';
+    lines.push(['1. Загрузка XML', failed && !bytes ? 'ОШИБКА' : downloadDone ? 'ОК — ' + formatBytes(bytes) : 'В ПРОЦЕССЕ — ' + formatBytes(bytes)]);
+    const fileSaved = progress.fileExists === true || fileBytes > 0;
+    lines.push(['2. Сохранение XML на ТВ', fileSaved ? 'ОК — ' + formatBytes(fileBytes || bytes) : failed ? 'ОШИБКА' : 'В ПРОЦЕССЕ']);
+    const fileChecked = ['parse-start', 'parse', 'store', 'validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0;
+    lines.push(['3. Проверка и открытие XML', fileChecked ? 'ОК — файл читается' : failed ? 'ОШИБКА' : 'ОЖИДАНИЕ']);
+    const parseDone = ['store', 'validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0;
+    lines.push(['4. Разбор XML', parseDone ? 'ОК — ' + (progress.channels || 0) + ' каналов, ' + (progress.programmes || 0) + ' передач' : progress.stage === 'parse' || progress.stage === 'parse-start' ? 'В ПРОЦЕССЕ — ' + formatBytes(progress.parseBytes || 0) : failed ? 'ОШИБКА' : 'ОЖИДАНИЕ']);
+    const storeDone = ['validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0;
+    lines.push(['5. Сохранение справочника', storeDone ? 'ОК — ' + (progress.storedChannels || progress.channels || 0) + ' каналов, ' + (progress.storedProgrammes || progress.programmes || 0) + ' передач' : progress.stage === 'store' ? 'В ПРОЦЕССЕ — ' + (progress.storedChannels || 0) + ' каналов, ' + (progress.storedProgrammes || 0) + ' передач' : failed ? 'ОШИБКА' : 'ОЖИДАНИЕ']);
+    if (progress.indexBytes) lines.push(['Размер готового справочника', formatBytes(progress.indexBytes)]);
+    if (progress.programmeChannels != null) lines.push(['Каналов с телепрограммой', String(progress.programmeChannels)]);
     if (progress.storageFreeBytes != null) lines.push(['Свободно во временном хранилище', formatBytes(progress.storageFreeBytes)]);
     if (progress.staleTempFiles) lines.push(['Старые временные XML', progress.staleTempFiles + ' · ' + formatBytes(progress.staleTempBytes || 0)]);
-    if (progress.parseBytes) lines.push(['Обработано XML', formatBytes(progress.parseBytes)]);
-    if (progress.channels || progress.programmes || progress.stage === 'parse') {
-      lines.push(['Каналов в XML', String(progress.channels || 0)]);
-      lines.push(['Передач', String(progress.programmes || 0)]);
-    }
-    if (progress.programmeChannels != null) lines.push(['Каналов с телепрограммой', String(progress.programmeChannels)]);
-    if (progress.storedChannels || progress.storedProgrammes) {
-      lines.push(['Сохранено', (progress.storedChannels || 0) + ' каналов · ' + (progress.storedProgrammes || 0) + ' передач']);
-    }
-    if (progress.indexBytes) lines.push(['Размер справочника', formatBytes(progress.indexBytes)]);
-    if (progress.message) lines.push(['Сообщение', progress.message]);
+    if (progress.parseBytes) lines.push(['Прочитано при обработке', formatBytes(progress.parseBytes)]);
+    if (finished) lines.push(['6. Активация телепрограммы', 'ОК — справочник готов к запросам']);
+    if (progress.message) lines.push(['Подробности', progress.message]);
     lines.forEach(([label, value]) => {
       body.appendChild(h('p', { class: 'settings-note epg-progress-line' }, label + ': ' + value));
     });
