@@ -66,7 +66,7 @@ jobs:
         with:
           name: respos-1.2.0-build052-fast-sharded-xmltv-index
           path: |
-            out/Respos_1.2.0_build051.ipk
+            out/Respos_1.2.0_build052.ipk
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
@@ -79,7 +79,7 @@ jobs:
           name: Respos — Latest
           target_commitish: ${{ github.sha }}
           files: |
-            out/Respos_1.2.0_build051.ipk
+            out/Respos_1.2.0_build052.ipk
             out/respos.manifest.json
             out/package-info.txt
           fail_on_unmatched_files: true
