@@ -206,6 +206,7 @@ export class SettingsScreen extends Screen {
           results.push({ source, result, ok: true });
         } catch (error) {
           results.push({ source, ok: false, error: error.message || String(error) });
+          this.updateEpgProgressModal({ stage: 'error', sourceName: source.name, message: error.message || String(error) });
         }
       }
       await refreshCatalogEpgMatches();
@@ -218,12 +219,15 @@ export class SettingsScreen extends Screen {
         toast('Телепрограмма загружена: ' + channels + ' каналов, ' + programmes + ' передач');
       }
       if (failed.length) {
-        this.epgDiagnostic = Object.assign({}, this.epgDiagnostic || {}, { at: Date.now(), stage: 'error', message: failed.map((item) => item.source.name + ' — ' + item.error).join('; ') });
+        const errorSummary = failed.map((item) => item.source.name + ' — ' + item.error).join('; ');
+        this.epgDiagnostic = Object.assign({}, this.epgDiagnostic || {}, { at: Date.now(), stage: 'error', message: errorSummary });
+        this.updateEpgProgressModal({ stage: 'error', sourceName: failed.map((item) => item.source.name).join(', '), message: errorSummary });
         this.saveEpgDiagnostic();
         toast('Ошибка загрузки: ' + failed.map((item) => item.source.name + ' — ' + item.error).join('; '), 'error');
       }
     } catch (error) {
       this.epgDiagnostic = Object.assign({}, this.epgDiagnostic || {}, { at: Date.now(), stage: 'error', message: error.message || String(error) });
+      this.updateEpgProgressModal({ stage: 'error', sourceName: 'Телепрограмма', message: error.message || String(error) });
       this.saveEpgDiagnostic();
       toast('Не удалось обновить телепрограмму: ' + (error.message || error), 'error');
     }
