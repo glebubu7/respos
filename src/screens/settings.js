@@ -65,6 +65,9 @@ export class SettingsScreen extends Screen {
           bytesReceived: progress.bytesReceived || progress.bytesProcessed || previousDiagnostic.bytesReceived || 0,
           fileBytes: progress.fileBytes || previousDiagnostic.fileBytes || 0,
           fileExists: progress.fileExists === true || previousDiagnostic.fileExists === true,
+          storageFreeBytes: progress.storageFreeBytes || previousDiagnostic.storageFreeBytes || 0,
+          staleTempFiles: progress.staleTempFiles || previousDiagnostic.staleTempFiles || 0,
+          staleTempBytes: progress.staleTempBytes || previousDiagnostic.staleTempBytes || 0,
           parseBytes: progress.parseBytes || previousDiagnostic.parseBytes || 0,
           channels: progress.channels || previousDiagnostic.channels || 0,
           programmes: progress.programmes || previousDiagnostic.programmes || 0,
@@ -172,7 +175,7 @@ export class SettingsScreen extends Screen {
     if (progress.staleTempFiles) lines.push(['Старые временные XML', progress.staleTempFiles + ' · ' + formatBytes(progress.staleTempBytes || 0)]);
     if (progress.parseBytes) lines.push(['Обработано XML', formatBytes(progress.parseBytes)]);
     if (progress.channels || progress.programmes || progress.stage === 'parse') {
-      lines.push(['Найдено в XML', progress.channels || 0 + ' каналов']);
+      lines.push(['Каналов в XML', String(progress.channels || 0)]);
       lines.push(['Передач', String(progress.programmes || 0)]);
     }
     if (progress.programmeChannels != null) lines.push(['Каналов с телепрограммой', String(progress.programmeChannels)]);
