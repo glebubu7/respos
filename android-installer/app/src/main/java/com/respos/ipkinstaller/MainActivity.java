@@ -176,7 +176,11 @@ public class MainActivity extends Activity {
                 if(ch==-2) continue;
                 if(ch<0) break;
                 b.append((char)ch);
-                if(b.indexOf(marker)>=0) return b.toString();
+                int markerAt=b.indexOf(marker);
+                // The marker is only a prefix. Wait for the complete result line
+                // (including rc and byte count) before returning.
+                if(markerAt>=0 && (b.indexOf("\\n",markerAt)>=0 || b.indexOf("\\r",markerAt)>=0))
+                    return b.toString();
             } catch(SocketTimeoutException e) {}
         }
         return b.toString();
