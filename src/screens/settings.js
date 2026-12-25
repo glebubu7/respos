@@ -42,6 +42,9 @@ export class SettingsScreen extends Screen {
     this.listEl = h('div', { class: 'settings-list scroll-y nav-group' });
     this.settingsLayout = h('div', { class: 'settings-layout' }, [this.listEl]);
     this.epgProgressState = null;
+    this.epgProgressModalClose = null;
+    this.epgProgressModalBody = null;
+    this.epgProgressModalDismissed = false;
     this.epgDiagnostic = this.readEpgDiagnostic();
     this.epgStatusCache = [];
     this.epgStatusLoading = true;
@@ -73,6 +76,7 @@ export class SettingsScreen extends Screen {
         };
         this.saveEpgDiagnostic();
       }
+      if (progress) this.updateEpgProgressModal(progress);
       if (this.section === 'settings') this.render();
     });
     this.loadEpgStatus();
@@ -106,12 +110,90 @@ export class SettingsScreen extends Screen {
     if (this.section === 'settings') this.render();
   }
 
+  closeEpgProgressModal() {
+    const close = this.epgProgressModalClose;
+    this.epgProgressModalClose = null;
+    this.epgProgressModalBody = null;
+    this.epgProgressModalDismissed = true;
+    if (close) close();
+  }
+
+  updateEpgProgressModal(progress) {
+    if (!progress || this.epgProgressModalDismissed) return;
+    if (!this.epgProgressModalClose) {
+      this.epgProgressModalBody = h('div', { class: 'epg-progress-body scroll-y' });
+      const closeButton = h('div', {
+        class: 'button ghost focusable', 'data-autofocus': true,
+        onSelect: () => this.closeEpgProgressModal(),
+      }, 'Закрыть окно (загрузка продолжится)');
+      const panel = h('div', { class: 'dialog-panel epg-progress-panel' }, [
+        h('h2', { class: 'dialog-title' }, 'Импорт телепрограммы'),
+        h('p', { class: 'dialog-message' }, 'Не закрывайте приложение до завершения импорта.'),
+        this.epgProgressModalBody,
+        h('div', { class: 'dialog-actions' }, [closeButton]),
+      ]);
+      this.epgProgressModalClose = openModal(panel, {
+        onDismiss: () => {
+          this.epgProgressModalClose = null;
+          this.epgProgressModalBody = null;
+          this.epgProgressModalDismissed = true;
+        },
+      });
+    }
+    const body = this.epgProgressModalBody;
+    if (!body) return;
+    body.innerHTML = '';
+    const stageNames = {
+      starting: 'Подготовка источника',
+      'storage-check': 'Проверка свободного места',
+      download: 'Загрузка XML',
+      'file-check': 'Проверка временного файла',
+      'download-complete': 'Загрузка XML завершена',
+      'parse-start': 'Начало разбора XML',
+      parse: 'Обработка XML и построение справочника',
+      store: 'Сохранение программ',
+      validate: 'Проверка результата',
+      activation: 'Активация справочника',
+      activated: 'Справочник активирован',
+      complete: 'Импорт завершён',
+      error: 'Ошибка импорта',
+    };
+    const lines = [
+      ['Источник', progress.sourceName || progress.sourceId || '—'],
+      ['Этап', stageNames[progress.stage] || progress.stage || 'Ожидание'],
+    ];
+    const bytes = Number(progress.bytesReceived || progress.bytesProcessed || 0);
+    const fileBytes = Number(progress.fileBytes || 0);
+    if (bytes || progress.stage === 'download') {
+      lines.push(['Загружено', formatBytes(bytes) + (fileBytes ? ' из ' + formatBytes(fileBytes) : '')]);
+    }
+    if (progress.fileExists || fileBytes) lines.push(['XML на ТВ', progress.fileExists ? 'файл сохранён' : 'подготовка файла']);
+    if (progress.storageFreeBytes != null) lines.push(['Свободно во временном хранилище', formatBytes(progress.storageFreeBytes)]);
+    if (progress.staleTempFiles) lines.push(['Старые временные XML', progress.staleTempFiles + ' · ' + formatBytes(progress.staleTempBytes || 0)]);
+    if (progress.parseBytes) lines.push(['Обработано XML', formatBytes(progress.parseBytes)]);
+    if (progress.channels || progress.programmes || progress.stage === 'parse') {
+      lines.push(['Найдено в XML', progress.channels || 0 + ' каналов']);
+      lines.push(['Передач', String(progress.programmes || 0)]);
+    }
+    if (progress.programmeChannels != null) lines.push(['Каналов с телепрограммой', String(progress.programmeChannels)]);
+    if (progress.storedChannels || progress.storedProgrammes) {
+      lines.push(['Сохранено', (progress.storedChannels || 0) + ' каналов · ' + (progress.storedProgrammes || 0) + ' передач']);
+    }
+    if (progress.indexBytes) lines.push(['Размер справочника', formatBytes(progress.indexBytes)]);
+    if (progress.message) lines.push(['Сообщение', progress.message]);
+    lines.forEach(([label, value]) => {
+      body.appendChild(h('p', { class: 'settings-note epg-progress-line' }, label + ': ' + value));
+    });
+  }
+
   async refreshProgramGuide() {
     const enabled = this.epgStatusCache.filter((source) => source.enabled !== false);
     if (!enabled.length) {
       toast('Нет включённых источников телепрограммы', 'error');
       return;
     }
+    this.epgProgressModalDismissed = false;
+    this.updateEpgProgressModal({ stage: 'starting', sourceName: enabled.length === 1 ? enabled[0].name : enabled.length + ' источника' });
     toast('Загружаю телепрограмму из сети…');
     try {
       const results = [];
@@ -194,6 +276,8 @@ export class SettingsScreen extends Screen {
       this.render();
       const refreshNow = await confirmDialog({ title: 'Загрузить телепрограмму сейчас?', message: source.url, confirm: 'Загрузить', cancel: 'Позже' });
       if (refreshNow) {
+        this.epgProgressModalDismissed = false;
+        this.updateEpgProgressModal({ stage: 'starting', sourceName: source.name });
         toast('Загружаю EPG…');
         try {
           await refreshEpgSource(source.id);
@@ -246,6 +330,8 @@ export class SettingsScreen extends Screen {
       if (source.enabled === false) {
         toast('Сначала включите источник', 'error');
       } else {
+        this.epgProgressModalDismissed = false;
+        this.updateEpgProgressModal({ stage: 'starting', sourceName: source.name });
         toast('Обновляю ' + source.name + '…');
         try {
           await refreshEpgSource(source.id);
