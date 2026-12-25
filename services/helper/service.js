@@ -694,6 +694,7 @@ service.register('epgImport', function (message) {
           cleanupAndFail(stalledError);
           resume(stalledError);
         }, 45000);
+        reportProgress('save-xml', false);
         output.write(chunk, 'utf8', function (writeErr) {
           if (writeSettled || failed) return;
           writeSettled = true;
