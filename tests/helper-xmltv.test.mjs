@@ -92,6 +92,10 @@ test('XMLTV import verifies the temporary file exists and reports its on-disk si
   assert.match(engine, /fileExists: progress\.fileExists === true/);
   assert.match(settings, /Проверка временного файла/);
   assert.match(settings, /размер на диске/);
+  assert.match(service, /programmeChannelCount/);
+  assert.match(service, /programmeChannels: programmeChannelCount/);
+  assert.match(engine, /programmeChannels: Number\(progress\.programmeChannels\)/);
+  assert.match(settings, /телепрограмма есть у/);
 });
 
 test('XMLTV import checks free disk space and inventories previous temporary downloads before starting', async () => {
