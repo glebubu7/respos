@@ -5,19 +5,17 @@ import android.os.*;
 import android.content.*;
 import android.net.wifi.WifiManager;
 import android.text.format.Formatter;
-import android.view.*;
 import android.widget.*;
 import java.io.*;
 import java.net.*;
 import java.util.concurrent.*;
-import java.util.regex.*;
 
 public class MainActivity extends Activity {
     private EditText ipField;
     private TextView status, log, fileLabel;
     private ProgressBar progress;
     private Uri selected;
-    private String selectedName = "No IPK selected";
+    private String selectedName = "IPK не выбран";
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private static final int PICK_IPK = 41;
     private volatile boolean serving = false;
@@ -28,7 +26,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xff18212f);
         LinearLayout root = new LinearLayout(this); root.setOrientation(1); root.setPadding(24,28,24,24); root.setBackgroundColor(0xfff3f5f8);
         TextView title = new TextView(this); title.setText("webOS IPK Installer"); title.setTextSize(24); title.setTextColor(0xff172334); title.setTypeface(null,1); root.addView(title);
-        TextView sub = new TextView(this); sub.setText("Установка IPK на телевизор LG webOS"); sub.setTextSize(14); root.addView(sub);
+        TextView sub = new TextView(this); sub.setText("Установка IPK на телевизор LG webOS"); root.addView(sub);
         ipField = new EditText(this); ipField.setSingleLine(); ipField.setHint("IP телевизора"); ipField.setText(getPreferences(0).getString("tv_ip","192.168.1.10")); root.addView(ipField);
         Button choose = new Button(this); choose.setText("Выбрать IPK"); root.addView(choose);
         fileLabel = new TextView(this); fileLabel.setText(selectedName); root.addView(fileLabel);
@@ -37,44 +35,50 @@ public class MainActivity extends Activity {
         status = new TextView(this); status.setText("Готово к подключению"); status.setTextSize(16); status.setPadding(0,16,0,8); root.addView(status);
         ScrollView sc = new ScrollView(this); log = new TextView(this); log.setTextSize(12); log.setTextColor(0xff344054); sc.addView(log); root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);
-        choose.setOnClickListener(v -> { Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("application/octet-stream"); i.addCategory(Intent.CATEGORY_OPENABLE); startActivityForResult(i,PICK_IPK); });
+        choose.setOnClickListener(v -> { Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("*/*"); i.addCategory(Intent.CATEGORY_OPENABLE); startActivityForResult(i,PICK_IPK); });
         install.setOnClickListener(v -> startInstall());
     }
-
     @Override protected void onActivityResult(int req,int res,Intent data) {
         super.onActivityResult(req,res,data);
         if(req==PICK_IPK && res==RESULT_OK && data!=null) {
-            selected=data.getData(); getContentResolver().takePersistableUriPermission(selected,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            selected=data.getData();
+            try { getContentResolver().takePersistableUriPermission(selected,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored){}
             selectedName=selected.getLastPathSegment(); fileLabel.setText(selectedName);
         }
     }
     private void say(String s) { runOnUiThread(() -> { status.setText(s); log.append(s+"\n"); }); }
+    private long selectedSize() throws Exception {
+        try(android.os.ParcelFileDescriptor p=getContentResolver().openFileDescriptor(selected,"r")) {
+            long n=p.getStatSize(); if(n<=0) throw new IOException("Не удалось определить размер IPK"); return n;
+        }
+    }
     private void startInstall() {
         if(selected==null){ say("Ошибка: сначала выбери IPK"); return; }
         String ip=ipField.getText().toString().trim();
         if(ip.isEmpty()){say("Ошибка: не указан IP телевизора");return;}
         getPreferences(0).edit().putString("tv_ip",ip).apply();
         progress.setProgress(0); log.setText("");
-        worker.submit(() -> {
-            try { install(ip); } catch(Exception e){ say("ОШИБКА: "+e.getMessage()); }
-            finally { stopServer(); }
-        });
+        worker.submit(() -> { try { install(ip); } catch(Exception e){ say("ОШИБКА: "+e.getMessage()); } finally { stopServer(); } });
     }
     private void install(String ip) throws Exception {
+        long expected=selectedSize();
         say("Этап 1/4: проверка Telnet 23");
         Socket tv=new Socket(); tv.connect(new InetSocketAddress(ip,23),7000); tv.setSoTimeout(1000);
         say("Подключение к телевизору установлено");
-        String phoneIp=wifiIp();
-        if(phoneIp==null) throw new IOException("Не удалось определить IP телефона в Wi-Fi");
+        String phoneIp=wifiIp(); if(phoneIp==null) throw new IOException("Не удалось определить IP телефона в Wi-Fi");
         say("Этап 2/4: подготовка передачи");
         startServer();
         String remote="/tmp/android-installer-"+System.currentTimeMillis()+".ipk";
         String url="http://"+phoneIp+":18765/package.ipk";
-        say("Телефон доступен для TV по адресу "+url);
-        writeCommand(tv,"wget -q -O '"+remote+"' '"+url+"' && wc -c '"+remote+"'\n");
-        String transfer=readUntil(tv,remote,90000);
-        if(!transfer.contains(remote)) throw new IOException("Телевизор не подтвердил загрузку IPK. Ответ: "+transfer);
-        progress.setProgress(65); say("Этап 3/4: файл передан; запускаю установщик webOS");
+        say("Передача "+(expected/1024)+" КБ на телевизор");
+        writeCommand(tv,"stty -echo 2>/dev/null; wget -q -O '"+remote+"' '"+url+"'; rc=$?; echo TRANSFER_RESULT:$rc; wc -c '"+remote+"'\n");
+        String transfer=readUntil(tv,"TRANSFER_RESULT:",90000);
+        if(!transfer.contains("TRANSFER_RESULT:0")) throw new IOException("Ошибка загрузки на TV. Ответ: "+transfer);
+        String digits=transfer.substring(transfer.indexOf("TRANSFER_RESULT:")+16).replaceFirst("(?s).*?([0-9]+).*","$1");
+        long actual; try { actual=Long.parseLong(digits); } catch(Exception e){throw new IOException("Не удалось проверить размер файла на TV: "+transfer);}
+        if(actual!=expected) throw new IOException("Размер IPK не совпал: телефон "+expected+" байт, TV "+actual+" байт");
+        progress.setProgress(65); say("Файл передан и проверен: "+actual+" байт");
+        say("Этап 3/4: запуск установки webOS");
         String cmd="luna-send -i -f luna://com.webos.appInstallService/dev/install '{\"id\":\"com.ares.defaultName\",\"ipkUrl\":\""+remote+"\",\"subscribe\":true}'\n";
         writeCommand(tv,cmd);
         String result=readInstall(tv,120000);
@@ -83,18 +87,16 @@ public class MainActivity extends Activity {
         tv.close();
     }
     private String wifiIp() {
-        try { WifiManager wm=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE); int x=wm.getConnectionInfo().getIpAddress(); return Formatter.formatIpAddress(x); } catch(Exception e){return null;}
+        try { WifiManager wm=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE); return Formatter.formatIpAddress(wm.getConnectionInfo().getIpAddress()); } catch(Exception e){return null;}
     }
     private void startServer() throws Exception {
         server=new ServerSocket(18765,1,InetAddress.getByName("0.0.0.0")); serving=true;
-        new Thread(() -> { try {
-            while(serving){ Socket s=server.accept(); new Thread(() -> serveFile(s)).start(); }
-        } catch(Exception ignored){} }).start();
+        new Thread(() -> { try { while(serving){ Socket s=server.accept(); new Thread(() -> serveFile(s)).start(); } } catch(Exception ignored){} }).start();
     }
     private void serveFile(Socket s) {
         try(Socket c=s; InputStream in=getContentResolver().openInputStream(selected); OutputStream out=c.getOutputStream()) {
             BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream())); String line; while((line=r.readLine())!=null && !line.isEmpty()){}
-            long size=getContentResolver().openFileDescriptor(selected,"r").getStatSize();
+            long size=selectedSize();
             String header="HTTP/1.1 200 OK\r\nContent-Type: application/vnd.webos.ipk\r\nContent-Length: "+size+"\r\nConnection: close\r\n\r\n";
             out.write(header.getBytes("US-ASCII")); byte[] b=new byte[32768]; int n; long sent=0;
             while((n=in.read(b))!=-1){out.write(b,0,n);sent+=n; final int p=size>0?(int)(sent*60/size):0; runOnUiThread(()->progress.setProgress(Math.min(60,p)));}
