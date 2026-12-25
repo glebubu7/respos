@@ -848,6 +848,19 @@ body.no-sidebar .content {
 .dialog-actions {
   margin-top: 2rem;
 }
+.epg-progress-panel {
+  width: 58rem;
+}
+.epg-progress-body {
+  max-height: calc(100vh - 18rem);
+  margin-top: 1rem;
+  padding-right: 0.5rem;
+}
+.epg-progress-line {
+  margin-top: 0.45rem;
+  overflow-wrap: anywhere;
+  font-size: 1.15rem;
+}
 
 .info-panel {
   width: 52rem;
