@@ -143,14 +143,56 @@ public class MainActivity extends Activity {
     }
     private void stopServer(){serving=false; try{if(server!=null)server.close();}catch(Exception ignored){}}
     private void writeCommand(Socket s,String cmd) throws Exception { s.getOutputStream().write(cmd.getBytes("UTF-8")); s.getOutputStream().flush(); }
+    // Read one Telnet data byte, consuming IAC negotiation and subnegotiation.
+    // This prevents 0xFF Telnet control bytes from appearing as replacement characters.
+    private int readTelnetByte(Socket s) throws IOException {
+        InputStream in=s.getInputStream();
+        int ch=in.read();
+        if(ch!=255) return ch;
+        int cmd=in.read();
+        if(cmd<0) return -1;
+        if(cmd==255) return 255; // escaped literal 0xFF
+        if(cmd==250) { // IAC SB ... IAC SE
+            int prev=-1, cur;
+            while((cur=in.read())>=0) { if(prev==255 && cur==240) break; prev=cur; }
+            return -2;
+        }
+        if(cmd==251 || cmd==252 || cmd==253 || cmd==254) {
+            int option=in.read();
+            if(option>=0) {
+                OutputStream out=s.getOutputStream();
+                if(cmd==251) { out.write(new byte[]{(byte)255,(byte)254,(byte)option}); out.flush(); } // DONT
+                else if(cmd==253) { out.write(new byte[]{(byte)255,(byte)252,(byte)option}); out.flush(); } // WONT
+            }
+            return -2;
+        }
+        return -2;
+    }
     private String readUntil(Socket s,String marker,int timeout) throws Exception {
-        long end=System.currentTimeMillis()+timeout; StringBuilder b=new StringBuilder(); byte[] buf=new byte[2048];
-        while(System.currentTimeMillis()<end){ try{int n=s.getInputStream().read(buf); if(n<0)break; b.append(new String(buf,0,n)); if(b.toString().contains(marker))return b.toString();}catch(SocketTimeoutException e){} }
+        long end=System.currentTimeMillis()+timeout; StringBuilder b=new StringBuilder();
+        while(System.currentTimeMillis()<end) {
+            try {
+                int ch=readTelnetByte(s);
+                if(ch<0) break;
+                if(ch==-2) continue;
+                b.append((char)ch);
+                if(b.indexOf(marker)>=0) return b.toString();
+            } catch(SocketTimeoutException e) {}
+        }
         return b.toString();
     }
     private String readInstall(Socket s,int timeout) throws Exception {
-        long end=System.currentTimeMillis()+timeout; StringBuilder b=new StringBuilder(); byte[] buf=new byte[4096];
-        while(System.currentTimeMillis()<end){ try{int n=s.getInputStream().read(buf); if(n<0)break; String part=new String(buf,0,n); b.append(part); if(part.contains("\"state\":\"installed\"") || part.contains("\"statusValue\":30") || part.contains("\"returnValue\":false")) return b.toString();}catch(SocketTimeoutException e){} }
+        long end=System.currentTimeMillis()+timeout; StringBuilder b=new StringBuilder();
+        while(System.currentTimeMillis()<end) {
+            try {
+                int ch=readTelnetByte(s);
+                if(ch<0) break;
+                if(ch==-2) continue;
+                b.append((char)ch);
+                String result=b.toString();
+                if(result.contains("\"state\":\"installed\"") || result.contains("\"statusValue\":30") || result.contains("\"returnValue\":false")) return result;
+            } catch(SocketTimeoutException e) {}
+        }
         return b.toString();
     }
 }
