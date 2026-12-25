@@ -405,11 +405,16 @@ service.register('epgImport', function (message) {
     return;
   }
   var importKey = String(p.sourceId);
-  if (activeEpgImports[importKey]) {
+  // A Luna client can disappear while the helper continues running. Reclaim
+  // only locks older than the maximum expected import duration; a live import
+  // must never be replaced by a second writer for the same source.
+  var previousImport = activeEpgImports[importKey];
+  if (previousImport && Date.now() - previousImport.startedAt < 15 * 60 * 1000) {
     message.respond({ returnValue: false, errorCode: 'busy', errorText: 'An EPG import for this source is already running.' });
     return;
   }
-  activeEpgImports[importKey] = true;
+  if (previousImport) delete activeEpgImports[importKey];
+  activeEpgImports[importKey] = { startedAt: Date.now() };
 
   var sourceDir;
   var generationDir;
@@ -478,8 +483,10 @@ service.register('epgImport', function (message) {
     reportProgress('error', false);
     // Keep the downloaded XMLTV file after a failed import so the user can
     // inspect its existence/size; the next attempt reuses the same fixed temp path.
+    // Release the source lock immediately; filesystem cleanup must not leave
+    // the source permanently busy if a callback stalls.
+    delete activeEpgImports[importKey];
     removeTree(generationDir, function () {
-      delete activeEpgImports[importKey];
       message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, fileExists: tempFileExists, tempFile: tempFile, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes, programmeChannels: programmeChannelCount });
     });
   }
