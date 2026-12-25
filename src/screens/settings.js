@@ -155,6 +155,7 @@ export class SettingsScreen extends Screen {
       'parse-start': 'Начало разбора XML',
       parse: 'Обработка XML и построение справочника',
       store: 'Сохранение программ',
+      'measure-index': 'Подсчёт размера справочника',
       validate: 'Проверка результата',
       activation: 'Активация справочника',
       activated: 'Справочник активирован',
@@ -184,8 +185,8 @@ export class SettingsScreen extends Screen {
     lines.push(['3. Проверка и открытие XML', fileChecked ? 'ОК — файл читается' : failed && failureStage === 'file-check' ? 'ОШИБКА' : 'ОЖИДАНИЕ']);
     const parseDone = ['store', 'validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0 || (failed && ['store', 'validate', 'measure-index'].indexOf(failureStage) >= 0);
     lines.push(['4. Разбор XML', isFailureAt(parseStages) ? 'ОШИБКА' : parseDone ? 'ОК — ' + (progress.channels || 0) + ' каналов, ' + (progress.programmes || 0) + ' передач' : progress.stage === 'parse' || progress.stage === 'parse-start' ? 'В ПРОЦЕССЕ — ' + formatBytes(progress.parseBytes || 0) : 'ОЖИДАНИЕ']);
-    const storeDone = ['validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0 || (failed && ['validate', 'measure-index'].indexOf(failureStage) >= 0);
-    lines.push(['5. Сохранение справочника', isFailureAt(storeStages) ? 'ОШИБКА' : storeDone ? 'ОК — ' + (progress.storedChannels || progress.channels || 0) + ' каналов, ' + (progress.storedProgrammes || progress.programmes || 0) + ' передач' : progress.stage === 'store' ? 'В ПРОЦЕССЕ — ' + (progress.storedChannels || 0) + ' каналов, ' + (progress.storedProgrammes || 0) + ' передач' : 'ОЖИДАНИЕ']);
+    const storeDone = ['measure-index', 'validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0 || (failed && ['validate', 'measure-index'].indexOf(failureStage) >= 0);
+    lines.push(['5. Сохранение справочника', isFailureAt(storeStages) ? 'ОШИБКА' : storeDone ? 'ОК — ' + (progress.storedChannels || progress.channels || 0) + ' каналов, ' + (progress.storedProgrammes || progress.programmes || 0) + ' передач' : progress.stage === 'store' || progress.stage === 'measure-index' ? 'В ПРОЦЕССЕ — ' + (progress.storedChannels || 0) + ' каналов, ' + (progress.storedProgrammes || 0) + ' передач' : 'ОЖИДАНИЕ']);
     if (progress.indexBytes) lines.push(['Размер готового справочника', formatBytes(progress.indexBytes)]);
     if (progress.programmeChannels != null) lines.push(['Каналов с телепрограммой', String(progress.programmeChannels)]);
     if (progress.storageFreeBytes > 0) lines.push(['Свободно во временном хранилище', formatBytes(progress.storageFreeBytes)]);
