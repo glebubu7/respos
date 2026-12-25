@@ -407,6 +407,8 @@ service.register('epgImport', function (message) {
   var bytesReceived = 0;
   var channelCount = 0;
   var programmeCount = 0;
+  var programmeChannelCount = 0;
+  var programmeChannelSeen = Object.create(null);
   var storedChannels = 0;
   var storedProgrammes = 0;
   var parseBytes = 0;
@@ -437,6 +439,7 @@ service.register('epgImport', function (message) {
       parseBytes: parseBytes,
       channels: channelCount,
       programmes: programmeCount,
+      programmeChannels: programmeChannelCount,
       storedChannels: storedChannels,
       storedProgrammes: storedProgrammes,
       message: stage === 'download-complete' ? 'Файл загружен и сохранён на ТВ' : ''
@@ -453,7 +456,7 @@ service.register('epgImport', function (message) {
     // inspect its existence/size; the next attempt reuses the same fixed temp path.
     removeTree(generationDir, function () {
       delete activeEpgImports[importKey];
-      message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, fileExists: tempFileExists, tempFile: tempFile, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes });
+      message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, fileExists: tempFileExists, tempFile: tempFile, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes, programmeChannels: programmeChannelCount });
     });
   }
 
@@ -486,6 +489,10 @@ service.register('epgImport', function (message) {
             var now = Date.now();
             if (!start || !stop || stop < now - 86400000 || start > now + 7 * 86400000) return;
             programmeCount += 1;
+            if (!programmeChannelSeen[item.channel]) {
+              programmeChannelSeen[item.channel] = true;
+              programmeChannelCount += 1;
+            }
             // The channel is already encoded by the per-channel filename;
             // persist only the four fields needed by programme lookups.
             programmeBatch.push({
@@ -574,7 +581,7 @@ service.register('epgImport', function (message) {
               delete activeEpgImports[importKey];
               message.respond({
                 returnValue: true, done: true, progress: true, stage: 'complete', generation: p.generation,
-                channels: channelCount, programmes: programmeCount,
+                channels: channelCount, programmes: programmeCount, programmeChannels: programmeChannelCount,
                 storedChannels: storedChannels, storedProgrammes: storedProgrammes,
                 bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, parseBytes: parseBytes, validated: true
               });
