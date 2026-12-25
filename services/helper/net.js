@@ -9,6 +9,7 @@
  * to the web app, which stores the parsed result in its own bounded cache.
  */
 'use strict';
+// build049: tolerate late transport close notifications after response end.
 
 var http = require('http');
 var https = require('https');
