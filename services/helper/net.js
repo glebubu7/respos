@@ -338,11 +338,20 @@ function fetchEpg(url, opts, onChunk, cb) {
     // message at the transport boundary first.
     var rawResponse = res.response;
     if (rawResponse) {
+      // On older webOS/Node builds, "aborted"/"close" may arrive after the
+      // response body has already emitted "end". Do not turn a completed
+      // response into a download failure while downstream file writes drain.
+      var responseEnded = false;
+      rawResponse.on('end', function () {
+        responseEnded = true;
+      });
       rawResponse.on('aborted', function () {
-        finish(netError('network', 'The EPG connection was interrupted.'));
+        if (!responseEnded && !rawResponse.complete) {
+          finish(netError('network', 'The EPG connection was interrupted before the response ended.'));
+        }
       });
       rawResponse.on('close', function () {
-        if (!rawResponse.complete) {
+        if (!responseEnded && !rawResponse.complete) {
           finish(netError('network', 'The EPG connection closed before the file was fully received.'));
         }
       });
