@@ -14,6 +14,14 @@ import { refreshCatalogEpgMatches } from './catalog.js';
 
 let activeRun = null;
 
+/** A missing /tmp generation after reboot must be rebuilt regardless of age policy. */
+export function isEpgRefreshRequired(source, policyKey, policy, now, force) {
+  if (!source || source.enabled === false) return false;
+  if (force || !source.hasData) return true;
+  if (policyKey === 'manual') return false;
+  return !source.updatedAt || now - source.updatedAt >= policy.maxAgeMs;
+}
+
 async function runRefresh(force) {
   const statuses = await getEpgStatus();
   const policyKey = getSettings().epgRefresh || 'day';
