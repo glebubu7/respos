@@ -691,8 +691,8 @@ service.register('epgImport', function (message) {
             Math.round(bytesWritten / 1048576 * 10) / 10 + ' МБ.');
           stalledError.code = 'ETIMEDOUT';
           writePendingBytes = 0;
-          resume(stalledError);
           cleanupAndFail(stalledError);
+          resume(stalledError);
         }, 45000);
         output.write(chunk, 'utf8', function (writeErr) {
           if (writeSettled || failed) return;
@@ -701,8 +701,8 @@ service.register('epgImport', function (message) {
           writePendingBytes = 0;
           if (writeErr) {
             failedStage = 'save-xml';
-            resume(writeErr);
             cleanupAndFail(writeErr);
+            resume(writeErr);
             return;
           }
           bytesWritten += chunkBytes;
