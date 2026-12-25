@@ -83,6 +83,28 @@ function ensureDirectory(dir, callback) {
   });
 }
 
+function measureDirectoryBytes(target, callback) {
+  fs.lstat(target, function (statErr, stat) {
+    if (statErr) { callback(statErr); return; }
+    if (stat.isFile()) { callback(null, stat.size); return; }
+    if (!stat.isDirectory()) { callback(null, 0); return; }
+    fs.readdir(target, function (readErr, names) {
+      if (readErr) { callback(readErr); return; }
+      var index = 0;
+      var total = 0;
+      function next(err) {
+        if (err) { callback(err); return; }
+        if (index >= names.length) { callback(null, total); return; }
+        measureDirectoryBytes(path.join(target, names[index++]), function (childErr, bytes) {
+          if (!childErr) total += bytes;
+          next(childErr);
+        });
+      }
+      next(null);
+    });
+  });
+}
+
 function inspectEpgStorage(storageDir, callback) {
   fs.readdir(storageDir, function (readErr, names) {
     if (readErr) { callback(readErr); return; }
@@ -408,6 +430,7 @@ service.register('epgImport', function (message) {
   var channelCount = 0;
   var programmeCount = 0;
   var programmeChannelCount = 0;
+  var indexBytes = 0;
   var programmeChannelSeen = Object.create(null);
   var storedChannels = 0;
   var storedProgrammes = 0;
@@ -440,6 +463,7 @@ service.register('epgImport', function (message) {
       channels: channelCount,
       programmes: programmeCount,
       programmeChannels: programmeChannelCount,
+      indexBytes: indexBytes,
       storedChannels: storedChannels,
       storedProgrammes: storedProgrammes,
       message: stage === 'download-complete' ? 'Файл загружен и сохранён на ТВ' : ''
@@ -574,16 +598,21 @@ service.register('epgImport', function (message) {
             if (writeErr) { parseFailure(writeErr); return; }
             parseFinished = true;
             input = null;
-            failedStage = 'complete';
-            reportProgress('complete', false);
-            fs.unlink(tempFile, function (unlinkErr) {
+            failedStage = 'measure-index';
+            measureDirectoryBytes(generationDir, function (sizeErr, measuredBytes) {
+              if (sizeErr) { cleanupAndFail(sizeErr); return; }
+              indexBytes = measuredBytes;
+              failedStage = 'complete';
+              reportProgress('complete', false);
+              fs.unlink(tempFile, function (unlinkErr) {
               if (unlinkErr && unlinkErr.code !== 'ENOENT') { cleanupAndFail(unlinkErr); return; }
               delete activeEpgImports[importKey];
               message.respond({
                 returnValue: true, done: true, progress: true, stage: 'complete', generation: p.generation,
                 channels: channelCount, programmes: programmeCount, programmeChannels: programmeChannelCount,
-                storedChannels: storedChannels, storedProgrammes: storedProgrammes,
+                storedChannels: storedChannels, storedProgrammes: storedProgrammes, indexBytes: indexBytes,
                 bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, parseBytes: parseBytes, validated: true
+              });
               });
             });
           });
