@@ -34,6 +34,9 @@ const MAX_TITLE_LENGTH = FILE_STORAGE_AVAILABLE ? 300 : 180;
 let generationSequence = 0;
 const sourceErrors = Object.create(null);
 const epgProgressListeners = [];
+// Coalesce refresh requests so startup recovery and a manual refresh cannot
+// launch overlapping imports for the same source.
+const activeSourceRefreshes = Object.create(null);
 
 export function onEpgProgress(listener) {
   if (typeof listener !== 'function') return () => {};
@@ -346,7 +349,7 @@ async function clearLegacyEpgStorage() {
  * Returns counts and the active generation; throws on download, parse or
  * storage errors without replacing the previously active generation.
  */
-export async function refreshEpgSource(sourceOrId, retryAttempt) {
+async function performRefreshEpgSource(sourceOrId, retryAttempt) {
   const attempt = Number(retryAttempt) || 0;
   const source = typeof sourceOrId === 'string'
     ? listEpgSources().find((item) => item.id === sourceOrId)
@@ -509,11 +512,24 @@ export async function refreshEpgSource(sourceOrId, retryAttempt) {
     const retryable = /connection was interrupted|connection closed before|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|socket hang up|server took too long/i.test(message);
     if (retryable && attempt < 2) {
       await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 2000 : 5000));
-      return refreshEpgSource(source, attempt + 1);
+      return performRefreshEpgSource(source, attempt + 1);
     }
     sourceErrors[source.id] = message;
     throw error;
   }
+}
+
+
+/** Share one in-flight refresh per source across startup and manual callers. */
+export function refreshEpgSource(sourceOrId, retryAttempt) {
+  const sourceId = typeof sourceOrId === 'string' ? sourceOrId : (sourceOrId && sourceOrId.id);
+  if (!sourceId) return performRefreshEpgSource(sourceOrId, retryAttempt);
+  if (activeSourceRefreshes[sourceId]) return activeSourceRefreshes[sourceId];
+  const task = performRefreshEpgSource(sourceOrId, retryAttempt);
+  activeSourceRefreshes[sourceId] = task;
+  return task.finally(() => {
+    if (activeSourceRefreshes[sourceId] === task) delete activeSourceRefreshes[sourceId];
+  });
 }
 
 /** Refreshes every enabled source independently; one failure won't stop others. */
