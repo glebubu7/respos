@@ -169,7 +169,7 @@ export class SettingsScreen extends Screen {
     const fileBytes = Number(progress.fileBytes || 0);
     const finished = progress.stage === 'complete' || progress.stage === 'activated';
     const failed = progress.stage === 'error';
-    const failureMatch = failed ? String(progress.message || '').match(/Этап:\\s*([a-z-]+)/i) : null;
+    const failureMatch = failed ? String(progress.message || '').match(/Этап:\s*([a-z-]+)/i) : null;
     const failureStage = failureMatch ? failureMatch[1] : '';
     const isFailureAt = (stages) => failed && stages.indexOf(failureStage) >= 0;
     const downloadStages = ['download'];
