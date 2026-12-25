@@ -432,6 +432,10 @@ service.register('epgImport', function (message) {
   }
 
   var bytesReceived = 0;
+  // Count bytes only after the filesystem acknowledges each write.
+  // On webOS 4 a write callback can stall without emitting an error.
+  var bytesWritten = 0;
+  var writePendingBytes = 0;
   var channelCount = 0;
   var programmeCount = 0;
   var programmeChannelCount = 0;
@@ -459,6 +463,8 @@ service.register('epgImport', function (message) {
       stage: stage,
       bytesProcessed: bytesReceived,
       bytesReceived: bytesReceived,
+      bytesWritten: bytesWritten,
+      writePendingBytes: writePendingBytes,
       fileBytes: downloadedFileBytes,
       fileExists: tempFileExists,
       storageFreeBytes: storageFreeBytes,
@@ -487,7 +493,7 @@ service.register('epgImport', function (message) {
     // the source permanently busy if a callback stalls.
     delete activeEpgImports[importKey];
     removeTree(generationDir, function () {
-      message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, fileExists: tempFileExists, tempFile: tempFile, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes, programmeChannels: programmeChannelCount });
+      message.respond({ returnValue: false, errorCode: err && err.code ? err.code : 'epg-import', errorText: 'Этап: ' + (failedStage || 'обработка') + '. ' + (err && err.message ? err.message : String(err)), stage: failedStage || 'error', bytesReceived: bytesReceived, bytesWritten: bytesWritten, fileBytes: downloadedFileBytes, fileExists: tempFileExists, tempFile: tempFile, parseBytes: parseBytes, channels: channelCount, programmes: programmeCount, storedChannels: storedChannels, storedProgrammes: storedProgrammes, programmeChannels: programmeChannelCount });
     });
   }
 
@@ -618,7 +624,7 @@ service.register('epgImport', function (message) {
                 returnValue: true, done: true, progress: true, stage: 'complete', generation: p.generation,
                 channels: channelCount, programmes: programmeCount, programmeChannels: programmeChannelCount,
                 storedChannels: storedChannels, storedProgrammes: storedProgrammes, indexBytes: indexBytes,
-                bytesReceived: bytesReceived, fileBytes: downloadedFileBytes, parseBytes: parseBytes, validated: true
+                bytesReceived: bytesReceived, bytesWritten: bytesWritten, fileBytes: downloadedFileBytes, parseBytes: parseBytes, validated: true
               });
               });
             });
@@ -652,7 +658,10 @@ service.register('epgImport', function (message) {
       removeTree(tempFile, function (removeErr) {
       if (removeErr) { delete activeEpgImports[importKey]; respondEpgError(message, removeErr); return; }
       output = fs.createWriteStream(tempFile, { flags: 'w' });
-      output.on('error', cleanupAndFail);
+      output.on('error', function (writeStreamErr) {
+        failedStage = 'save-xml';
+        cleanupAndFail(writeStreamErr);
+      });
       failedStage = 'download';
       reportProgress('download', false);
       net.fetchEpg(p.url, {
@@ -662,13 +671,42 @@ service.register('epgImport', function (message) {
         chunkChars: 128 * 1024
       }, function (chunk, resume) {
         if (failed) { resume(new Error('EPG import was cancelled.')); return; }
-        bytesReceived += Buffer.byteLength(chunk, 'utf8');
+        if (!output) {
+          var missingOutputError = new Error('Поток записи XMLTV уже закрыт.');
+          missingOutputError.code = 'EPIPE';
+          resume(missingOutputError);
+          cleanupAndFail(missingOutputError);
+          return;
+        }
+        var chunkBytes = Buffer.byteLength(chunk, 'utf8');
+        bytesReceived += chunkBytes;
+        writePendingBytes = chunkBytes;
+        failedStage = 'save-xml';
+        var writeSettled = false;
+        var writeTimer = setTimeout(function () {
+          if (writeSettled || failed) return;
+          writeSettled = true;
+          var stalledError = new Error('Телевизор не подтвердил запись XML на диск за 45 секунд. Получено по сети: ' +
+            Math.round(bytesReceived / 1048576 * 10) / 10 + ' МБ; записано: ' +
+            Math.round(bytesWritten / 1048576 * 10) / 10 + ' МБ.');
+          stalledError.code = 'ETIMEDOUT';
+          writePendingBytes = 0;
+          resume(stalledError);
+          cleanupAndFail(stalledError);
+        }, 45000);
         output.write(chunk, 'utf8', function (writeErr) {
+          if (writeSettled || failed) return;
+          writeSettled = true;
+          clearTimeout(writeTimer);
+          writePendingBytes = 0;
           if (writeErr) {
+            failedStage = 'save-xml';
             resume(writeErr);
             cleanupAndFail(writeErr);
             return;
           }
+          bytesWritten += chunkBytes;
+          failedStage = 'download';
           if (bytesReceived % (1024 * 1024) < 128 * 1024) reportProgress('download', false);
           resume();
         });
@@ -699,13 +737,26 @@ service.register('epgImport', function (message) {
           }
           return;
         }
-        output.end();
-        output.once('finish', function () {
+        failedStage = 'save-xml';
+        var finishSettled = false;
+        var finishTimer = setTimeout(function () {
+          if (finishSettled || failed) return;
+          finishSettled = true;
+          var finishError = new Error('Файловая система не завершила сохранение XML за 45 секунд.');
+          finishError.code = 'ETIMEDOUT';
+          cleanupAndFail(finishError);
+        }, 45000);
+        output.end(function () {
+          if (finishSettled || failed) return;
+          finishSettled = true;
+          clearTimeout(finishTimer);
           output = null;
+          bytesWritten = Math.max(bytesWritten, bytesReceived);
           fs.stat(tempFile, function (statErr, stat) {
             if (statErr) { cleanupAndFail(statErr); return; }
             downloadedFileBytes = stat.size;
             tempFileExists = stat.isFile();
+            bytesWritten = downloadedFileBytes;
             failedStage = 'file-check';
             if (!tempFileExists || downloadedFileBytes <= 0) {
               cleanupAndFail(new Error('Временный XMLTV-файл отсутствует или пуст.'));
