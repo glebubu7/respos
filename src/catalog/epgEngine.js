@@ -53,6 +53,7 @@ function publishEpgProgress(source, progress) {
     channels: Number(progress.channels) || 0,
     programmes: Number(progress.programmes) || 0,
     programmeChannels: Number(progress.programmeChannels) || 0,
+    indexBytes: Number(progress.indexBytes) || 0,
     storedChannels: Number(progress.storedChannels) || 0,
     storedProgrammes: Number(progress.storedProgrammes) || 0,
     fileBytes: Number(progress.fileBytes) || 0,
