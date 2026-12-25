@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     private volatile boolean serving = false;
     private ServerSocket server;
     private volatile long servedBytes = 0;
+    // Build 10: retain transfer byte count for post-disconnect verification.
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
