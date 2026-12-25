@@ -1,4 +1,4 @@
-name: Build Respos build050 and publish latest release
+name: Build Respos build051 and publish latest release
 # Build050: store source XMLTV in /tmp and retain compact persistent programme index
 
 on:
@@ -7,7 +7,7 @@ on:
     branches:
       - feature/icon-source-management
       - feature/epg-temp-storage-build048
-      - feature/epg-temp-storage-build050
+      - feature/epg-temp-storage-build051
     paths:
       - 'appinfo.json'
       - 'package.json'
@@ -59,14 +59,14 @@ jobs:
           grep -q 'io.github.glebubu7.respos.service' out/package-info.txt
 
       - name: Add sequential build filename
-        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build050.ipk
+        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build051.ipk
 
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build050-xmltv-stage-diagnostics-unlimited-dev-playlist
+          name: respos-1.2.0-build051-xmltv-stage-diagnostics-unlimited-dev-playlist
           path: |
-            out/Respos_1.2.0_build050.ipk
+            out/Respos_1.2.0_build051.ipk
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
@@ -79,7 +79,7 @@ jobs:
           name: Respos — Latest
           target_commitish: ${{ github.sha }}
           files: |
-            out/Respos_1.2.0_build050.ipk
+            out/Respos_1.2.0_build051.ipk
             out/respos.manifest.json
             out/package-info.txt
           fail_on_unmatched_files: true
@@ -90,7 +90,7 @@ jobs:
           body: |
             Автоматическая стабильная сборка Respos.
 
-            IPK: `Respos_1.2.0_build050.ipk`
+            IPK: `Respos_1.2.0_build051.ipk`
             Ветка: `${{ github.ref_name }}`
             Коммит: `${{ github.sha }}`
 
