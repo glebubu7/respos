@@ -65,6 +65,7 @@ export class SettingsScreen extends Screen {
           parseBytes: progress.parseBytes || previousDiagnostic.parseBytes || 0,
           channels: progress.channels || previousDiagnostic.channels || 0,
           programmes: progress.programmes || previousDiagnostic.programmes || 0,
+          programmeChannels: progress.programmeChannels || previousDiagnostic.programmeChannels || 0,
           storedChannels: progress.storedChannels || previousDiagnostic.storedChannels || 0,
           storedProgrammes: progress.storedProgrammes || previousDiagnostic.storedProgrammes || 0,
           message: progress.message || previousDiagnostic.message || ''
@@ -540,7 +541,8 @@ export class SettingsScreen extends Screen {
       progress.fileBytes ? 'размер на диске ' + formatBytes(progress.fileBytes) : '',
       progress.bytesReceived ? 'загружено ' + formatBytes(progress.bytesReceived) : (progress.bytesProcessed ? formatBytes(progress.bytesProcessed) : ''),
       progress.parseBytes ? 'прочитано ' + formatBytes(progress.parseBytes) : '',
-      (progress.channels || 0) + ' каналов · ' + (progress.programmes || 0) + ' передач',
+      (progress.channels || 0) + ' каналов в XML · ' + (progress.programmes || 0) + ' передач',
+      'телепрограмма есть у ' + (progress.programmeChannels || 0) + ' каналов',
       'сохранено: ' + (progress.storedChannels || 0) + ' каналов / ' + (progress.storedProgrammes || 0) + ' передач',
       progress.message || ''
     ].filter(Boolean).join(' · ') : '';
