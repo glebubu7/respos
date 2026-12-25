@@ -47,17 +47,17 @@ service.register('fetchText', function (message) {
 
 /*
  * EPG file store. JS services are the only layer that can access the TV
- * filesystem; the web app talks to these methods over Luna. Keep all paths
- * below /media/internal and derive directory/file names from SHA-1 hashes.
+ * filesystem; the web app talks to these methods over Luna. All EPG downloads,
+ * indexes and generation files live in the disposable /tmp tree.
  */
 var fs = require('fs');
 var path = require('path');
 var crypto = require('crypto');
 var childProcess = require('child_process');
-var EPG_ROOT = '/media/internal/respos/epg';
-// Original XMLTV downloads are disposable and must never consume persistent app storage.
-// webOS clears /tmp on reboot; the compact, ready-to-query guide remains under EPG_ROOT.
+// Every EPG file is temporary: source XML, compact index, metadata and staging generations.
+// webOS clears this tree on reboot; the guide is downloaded and rebuilt on the next refresh.
 var EPG_TEMP_ROOT = '/tmp/respos-temp';
+var EPG_ROOT = path.join(EPG_TEMP_ROOT, 'epg');
 
 function epgKey(value) {
   return crypto.createHash('sha1').update(String(value || '')).digest('hex');
