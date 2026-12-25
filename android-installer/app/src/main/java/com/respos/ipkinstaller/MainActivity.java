@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
             tv=new Socket();
             tv.connect(new InetSocketAddress(ip,23),7000);
             tv.setSoTimeout(2000);
-            writeCommand(tv,"echo TRANSFER_RESULT:0:$(wc -c < '"+remote+"')\n");
+            writeCommand(tv,"echo TRANSFER_RESULT:0:$(wc -c < '"+remote+"')\r\n");
             transfer=readUntil(tv,"TRANSFER_RESULT:",15000);
         }
         if(!transfer.contains("TRANSFER_RESULT:0:")) throw new IOException("Ошибка загрузки на TV. Ответ: "+transfer);
@@ -203,7 +203,7 @@ public class MainActivity extends Activity {
                 int markerAt=b.indexOf(marker);
                 // The marker is only a prefix. Wait for the complete result line
                 // (including rc and byte count) before returning.
-                if(markerAt>=0 && (b.indexOf("\\n",markerAt)>=0 || b.indexOf("\\r",markerAt)>=0))
+                if(markerAt>=0 && (b.indexOf("\n",markerAt)>=0 || b.indexOf("\r",markerAt)>=0))
                     return b.toString();
             } catch(SocketTimeoutException e) {}
         }
