@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - feature/icon-source-management
+      - feature/epg-temp-storage-build048
       - feature/epg-temp-storage-build049
     paths:
       - 'appinfo.json'
@@ -72,6 +73,7 @@ jobs:
 
       - name: Publish or update the stable latest release
         uses: softprops/action-gh-release@v3
+        continue-on-error: true
         with:
           tag_name: latest
           name: Respos — Latest
