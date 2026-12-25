@@ -595,37 +595,37 @@ service.register('epgImport', function (message) {
           var nextIndex = 0;
           var activeWrites = 0;
           var completedWrites = 0;
-          var writeFailed = false;
+          var firstWriteError = null;
           var maxParallelWrites = 4;
-          function writeNext(err) {
-            if (err && !writeFailed) {
-              writeFailed = true;
-              done(err);
-              return;
-            }
-            if (writeFailed) return;
-            if (completedWrites >= keys.length) {
+          function writeNext() {
+            if (activeWrites === 0 && (firstWriteError || completedWrites >= keys.length)) {
+              if (firstWriteError) { done(firstWriteError); return; }
               setTimeout(function () { flush(done); }, 0);
               return;
             }
-            while (activeWrites < maxParallelWrites && nextIndex < keys.length) {
+            while (!firstWriteError && activeWrites < maxParallelWrites && nextIndex < keys.length) {
               (function (file) {
                 activeWrites += 1;
                 failedStage = 'store';
                 appendEpgLines(file, grouped[file], function (writeErr) {
                   activeWrites -= 1;
-                  if (writeErr) { writeNext(writeErr); return; }
-                  if (store === 'epgChannels') storedChannels += grouped[file].length;
-                  else storedProgrammes += grouped[file].length;
-                  completedWrites += 1;
-                  reportProgress('store', false);
-                  writeNext(null);
+                  if (writeErr) {
+                    if (!firstWriteError) firstWriteError = writeErr;
+                  } else {
+                    if (store === 'epgChannels') storedChannels += grouped[file].length;
+                    else storedProgrammes += grouped[file].length;
+                    completedWrites += 1;
+                    reportProgress('store', false);
+                  }
+                  // Wait for every in-flight append before reporting failure,
+                  // so generation cleanup cannot race a pending filesystem write.
+                  writeNext();
                 });
               }(keys[nextIndex++]));
             }
           }
           if (!keys.length) { setTimeout(function () { flush(done); }, 0); return; }
-          writeNext(null);
+          writeNext();
         }
 
         var parseFinished = false;
