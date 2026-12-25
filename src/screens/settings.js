@@ -66,6 +66,7 @@ export class SettingsScreen extends Screen {
           channels: progress.channels || previousDiagnostic.channels || 0,
           programmes: progress.programmes || previousDiagnostic.programmes || 0,
           programmeChannels: progress.programmeChannels || previousDiagnostic.programmeChannels || 0,
+          indexBytes: progress.indexBytes || previousDiagnostic.indexBytes || 0,
           storedChannels: progress.storedChannels || previousDiagnostic.storedChannels || 0,
           storedProgrammes: progress.storedProgrammes || previousDiagnostic.storedProgrammes || 0,
           message: progress.message || previousDiagnostic.message || ''
@@ -543,6 +544,7 @@ export class SettingsScreen extends Screen {
       progress.parseBytes ? 'прочитано ' + formatBytes(progress.parseBytes) : '',
       (progress.channels || 0) + ' каналов в XML · ' + (progress.programmes || 0) + ' передач',
       'телепрограмма есть у ' + (progress.programmeChannels || 0) + ' каналов',
+      progress.indexBytes ? 'размер справочника ' + formatBytes(progress.indexBytes) : '',
       'сохранено: ' + (progress.storedChannels || 0) + ' каналов / ' + (progress.storedProgrammes || 0) + ' передач',
       progress.message || ''
     ].filter(Boolean).join(' · ') : '';
