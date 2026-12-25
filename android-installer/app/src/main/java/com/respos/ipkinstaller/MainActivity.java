@@ -173,8 +173,8 @@ public class MainActivity extends Activity {
         while(System.currentTimeMillis()<end) {
             try {
                 int ch=readTelnetByte(s);
-                if(ch<0) break;
                 if(ch==-2) continue;
+                if(ch<0) break;
                 b.append((char)ch);
                 if(b.indexOf(marker)>=0) return b.toString();
             } catch(SocketTimeoutException e) {}
@@ -186,8 +186,8 @@ public class MainActivity extends Activity {
         while(System.currentTimeMillis()<end) {
             try {
                 int ch=readTelnetByte(s);
-                if(ch<0) break;
                 if(ch==-2) continue;
+                if(ch<0) break;
                 b.append((char)ch);
                 String result=b.toString();
                 if(result.contains("\"state\":\"installed\"") || result.contains("\"statusValue\":30") || result.contains("\"returnValue\":false")) return result;
