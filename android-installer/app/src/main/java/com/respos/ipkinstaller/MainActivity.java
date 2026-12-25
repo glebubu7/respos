@@ -3,6 +3,7 @@ package com.respos.ipkinstaller;
 import android.app.*;
 import android.os.*;
 import android.content.*;
+import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.text.format.Formatter;
 import android.widget.*;
