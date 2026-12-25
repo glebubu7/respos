@@ -98,8 +98,9 @@ test('XMLTV import checks free disk space and inventories previous temporary dow
   const fs = await import('node:fs/promises');
   const service = await fs.readFile(new URL('../services/helper/service.js', import.meta.url), 'utf8');
   const settings = await fs.readFile(new URL('../src/screens/settings.js', import.meta.url), 'utf8');
-  assert.match(service, /function inspectEpgStorage\(sourceDir, callback\)/);
-  assert.match(service, /execFile\('df', \['-Pk', EPG_ROOT\]/);
+  assert.match(service, /function inspectEpgStorage\(storageDir, callback\)/);
+  assert.match(service, /execFile\('df', \['-Pk', storageDir\]/);
+  assert.match(service, /var EPG_ROOT = path\.join\(EPG_TEMP_ROOT, 'epg'\)/);
   assert.match(service, /storageFreeBytes < 80 \* 1024 \* 1024/);
   assert.match(service, /staleTempFiles: staleTempFiles/);
   assert.match(settings, /Проверка свободного места/);
