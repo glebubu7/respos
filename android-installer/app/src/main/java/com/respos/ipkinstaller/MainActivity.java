@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
             tv=new Socket();
             tv.connect(new InetSocketAddress(ip,23),7000);
             tv.setSoTimeout(2000);
-            writeCommand(tv,"echo TRANSFER_RESULT:0:$(wc -c < '"+remote+"')\\n");
+            writeCommand(tv,"echo TRANSFER_RESULT:0:$(wc -c < '"+remote+"')\n");
             transfer=readUntil(tv,"TRANSFER_RESULT:",15000);
         }
         if(!transfer.contains("TRANSFER_RESULT:0:")) throw new IOException("Ошибка загрузки на TV. Ответ: "+transfer);
