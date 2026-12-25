@@ -179,7 +179,7 @@ export class SettingsScreen extends Screen {
     const downloadDone = ['file-check', 'parse-start', 'parse', 'store', 'validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0 || (failed && !isFailureAt(downloadStages) && bytes > 0);
     lines.push(['1. Загрузка XML', isFailureAt(downloadStages) ? 'ОШИБКА' : downloadDone ? 'ОК — ' + formatBytes(bytes) : progress.stage === 'download' ? 'В ПРОЦЕССЕ — ' + formatBytes(bytes) : 'ОЖИДАНИЕ']);
     const fileSaved = progress.fileExists === true || fileBytes > 0;
-    lines.push(['2. Сохранение XML на ТВ', fileSaved ? 'ОК — ' + formatBytes(fileBytes || bytes) : isFailureAt(saveStages) ? 'ОШИБКА' : failed && failureStage ? 'ОК' : 'ОЖИДАНИЕ']);
+    lines.push(['2. Сохранение XML на ТВ', fileSaved ? (isFailureAt(downloadStages) ? 'ЧАСТИЧНЫЙ ФАЙЛ — ' : 'ОК — ') + formatBytes(fileBytes || bytes) : isFailureAt(saveStages) ? 'ОШИБКА' : failed && failureStage && failureStage !== 'storage-check' ? 'ОК' : 'ОЖИДАНИЕ']);
     const fileChecked = ['parse-start', 'parse', 'store', 'validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0 || (failed && ['parse', 'parse-start', 'store', 'validate', 'measure-index'].indexOf(failureStage) >= 0);
     lines.push(['3. Проверка и открытие XML', fileChecked ? 'ОК — файл читается' : failed && failureStage === 'file-check' ? 'ОШИБКА' : 'ОЖИДАНИЕ']);
     const parseDone = ['store', 'validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0 || (failed && ['store', 'validate', 'measure-index'].indexOf(failureStage) >= 0);
