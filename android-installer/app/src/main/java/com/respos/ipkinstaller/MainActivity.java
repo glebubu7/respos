@@ -200,9 +200,11 @@ public class MainActivity extends Activity {
                 if(ch==-2) continue;
                 if(ch<0) break;
                 b.append((char)ch);
-                int markerAt=b.indexOf(marker);
-                // The marker is only a prefix. Wait for the complete result line
-                // (including rc and byte count) before returning.
+                // The TV shell echoes the command itself, which also contains
+                // the marker. Ignore that first occurrence and wait for the
+                // second occurrence: the actual output produced by echo.
+                int first=b.indexOf(marker);
+                int markerAt=first<0 ? -1 : b.indexOf(marker,first+marker.length());
                 if(markerAt>=0 && (b.indexOf("\n",markerAt)>=0 || b.indexOf("\r",markerAt)>=0))
                     return b.toString();
             } catch(SocketTimeoutException e) {}
