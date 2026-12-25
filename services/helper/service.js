@@ -55,6 +55,9 @@ var path = require('path');
 var crypto = require('crypto');
 var childProcess = require('child_process');
 var EPG_ROOT = '/media/internal/respos/epg';
+// Original XMLTV downloads are disposable and must never consume persistent app storage.
+// webOS clears /tmp on reboot; the compact, ready-to-query guide remains under EPG_ROOT.
+var EPG_TEMP_ROOT = '/tmp/respos-temp';
 
 function epgKey(value) {
   return crypto.createHash('sha1').update(String(value || '')).digest('hex');
@@ -80,8 +83,8 @@ function ensureDirectory(dir, callback) {
   });
 }
 
-function inspectEpgStorage(sourceDir, callback) {
-  fs.readdir(sourceDir, function (readErr, names) {
+function inspectEpgStorage(storageDir, callback) {
+  fs.readdir(storageDir, function (readErr, names) {
     if (readErr) { callback(readErr); return; }
     var stale = names.filter(function (name) { return /^download-[a-f0-9]+\.xml$/.test(name); });
     var index = 0;
@@ -89,7 +92,7 @@ function inspectEpgStorage(sourceDir, callback) {
     function statNext(err) {
       if (err) { callback(err); return; }
       if (index >= stale.length) {
-        childProcess.execFile('df', ['-Pk', EPG_ROOT], function (dfErr, stdout) {
+        childProcess.execFile('df', ['-Pk', storageDir], function (dfErr, stdout) {
           var lines = String(stdout || '').trim().split(/\r?\n/);
           var fields = lines.length ? lines[lines.length - 1].trim().split(/\s+/) : [];
           var availableKb = fields.length >= 4 ? Number(fields[3]) : NaN;
@@ -392,7 +395,9 @@ service.register('epgImport', function (message) {
   try {
     sourceDir = epgSourceDir(p.sourceId);
     generationDir = epgGenerationDir(p.sourceId, p.generation);
-    tempFile = path.join(sourceDir, 'download-' + epgKey(p.generation) + '.xml');
+    // One deterministic temporary file per source: repeated refresh attempts
+    // replace the same file instead of accumulating XMLTV copies.
+    tempFile = path.join(EPG_TEMP_ROOT, 'download-' + epgKey(p.sourceId) + '.xml');
   } catch (pathError) {
     delete activeEpgImports[importKey];
     respondEpgError(message, pathError);
@@ -579,8 +584,10 @@ service.register('epgImport', function (message) {
 
   ensureDirectory(sourceDir, function (dirErr) {
     if (dirErr) { delete activeEpgImports[importKey]; respondEpgError(message, dirErr); return; }
+    ensureDirectory(EPG_TEMP_ROOT, function (tempDirErr) {
+    if (tempDirErr) { delete activeEpgImports[importKey]; respondEpgError(message, tempDirErr); return; }
     failedStage = 'storage-check';
-    inspectEpgStorage(sourceDir, function (inspectErr, storage) {
+    inspectEpgStorage(EPG_TEMP_ROOT, function (inspectErr, storage) {
       if (inspectErr) { delete activeEpgImports[importKey]; respondEpgError(message, inspectErr); return; }
       storageFreeBytes = storage.freeBytes;
       staleTempFiles = storage.staleFiles;
@@ -663,6 +670,7 @@ service.register('epgImport', function (message) {
           });
         });
       });
+    });
     });
     });
   });
