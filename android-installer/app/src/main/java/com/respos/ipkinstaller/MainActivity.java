@@ -121,8 +121,8 @@ public class MainActivity extends Activity {
         writeCommand(tv,cmd);
         String result=readInstall(tv,120000);
         String compactResult=result.replaceAll("\\s+","");
-        boolean installed = compactResult.contains("\\"state\\":\\"installed\\"")
-                || compactResult.contains("\\"statusValue\\":30");
+        boolean installed = compactResult.contains("\"state\":\"installed\"")
+                || compactResult.contains("\"statusValue\":30");
         if(!installed) throw new IOException("Нет подтверждения установки. Ответ TV: "+result);
         progress.setProgress(100); say("УСПЕШНО: webOS подтвердила установку");
         tv.close();
@@ -223,7 +223,7 @@ public class MainActivity extends Activity {
                         .matcher(b);
                 if(m.find()) {
                     int markerEnd=m.end();
-                    if(b.indexOf("\\n",markerEnd)>=0 || b.indexOf("\\r",markerEnd)>=0)
+                    if(b.indexOf("\n",markerEnd)>=0 || b.indexOf("\r",markerEnd)>=0)
                         return b.toString();
                 }
             } catch(SocketTimeoutException e) {}
@@ -240,9 +240,9 @@ public class MainActivity extends Activity {
                 b.append((char)ch);
                 String result=b.toString();
                 String compactResult=result.replaceAll("\\s+","");
-                if(compactResult.contains("\\"state\\":\\"installed\\"")
-                        || compactResult.contains("\\"statusValue\\":30")
-                        || compactResult.contains("\\"returnValue\\":false")) return result;
+                if(compactResult.contains("\"state\":\"installed\"")
+                        || compactResult.contains("\"statusValue\":30")
+                        || compactResult.contains("\"returnValue\":false")) return result;
             } catch(SocketTimeoutException e) {}
         }
         return b.toString();
