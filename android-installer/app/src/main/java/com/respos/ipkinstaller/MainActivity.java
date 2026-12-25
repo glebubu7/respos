@@ -71,11 +71,12 @@ public class MainActivity extends Activity {
         String remote="/tmp/android-installer-"+System.currentTimeMillis()+".ipk";
         String url="http://"+phoneIp+":18765/package.ipk";
         say("Передача "+(expected/1024)+" КБ на телевизор");
-        writeCommand(tv,"stty -echo 2>/dev/null; wget -q -O '"+remote+"' '"+url+"'; rc=$?; echo TRANSFER_RESULT:$rc; wc -c '"+remote+"'\n");
+        writeCommand(tv,"stty -echo 2>/dev/null; wget -q -O '"+remote+"' '"+url+"'; rc=$?; bytes=$(wc -c < '"+remote+"'); echo TRANSFER_RESULT:$rc:$bytes\n");
         String transfer=readUntil(tv,"TRANSFER_RESULT:",90000);
-        if(!transfer.contains("TRANSFER_RESULT:0")) throw new IOException("Ошибка загрузки на TV. Ответ: "+transfer);
-        String digits=transfer.substring(transfer.indexOf("TRANSFER_RESULT:")+16).replaceFirst("(?s).*?([0-9]+).*","$1");
-        long actual; try { actual=Long.parseLong(digits); } catch(Exception e){throw new IOException("Не удалось проверить размер файла на TV: "+transfer);}
+        if(!transfer.contains("TRANSFER_RESULT:0:")) throw new IOException("Ошибка загрузки на TV. Ответ: "+transfer);
+        String resultLine=transfer.substring(transfer.indexOf("TRANSFER_RESULT:")+16).trim().split("\\s")[0];
+        String[] fields=resultLine.split(":");
+        long actual; try { if(fields.length<2) throw new Exception(); actual=Long.parseLong(fields[1]); } catch(Exception e){throw new IOException("Не удалось проверить размер файла на TV: "+transfer);}
         if(actual!=expected) throw new IOException("Размер IPK не совпал: телефон "+expected+" байт, TV "+actual+" байт");
         progress.setProgress(65); say("Файл передан и проверен: "+actual+" байт");
         say("Этап 3/4: запуск установки webOS");
