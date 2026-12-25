@@ -1,5 +1,5 @@
 name: Build Respos build052 and publish latest release
-# Build050: store source XMLTV in /tmp and retain compact persistent programme index
+# Build052: store source XMLTV in /tmp and build a compact sharded index with 4MB parse chunks
 
 on:
   workflow_dispatch:
