@@ -69,11 +69,10 @@ function epgKey(value) {
 var EPG_PROGRAMME_SHARDS = 64;
 function epgProgrammeShard(channelId) {
   var value = String(channelId || '');
-  var hash = 2166136261;
+  var hash = 0;
   var i;
   for (i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i);
-    hash = (hash * 16777619) >>> 0;
+    hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
   }
   return hash % EPG_PROGRAMME_SHARDS;
 }
@@ -613,7 +612,7 @@ service.register('epgImport', function (message) {
           cleanupAndFail(err);
         }
 
-        input = fs.createReadStream(tempFile, { encoding: 'utf8' });
+        input = fs.createReadStream(tempFile, { encoding: 'utf8', highWaterMark: 1024 * 1024 });
         input.on('error', parseFailure);
         input.on('data', function (chunk) {
           if (failed || parseFinished) return;
