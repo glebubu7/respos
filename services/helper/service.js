@@ -486,10 +486,13 @@ service.register('epgImport', function (message) {
             var now = Date.now();
             if (!start || !stop || stop < now - 86400000 || start > now + 7 * 86400000) return;
             programmeCount += 1;
+            // The channel is already encoded by the per-channel filename;
+            // persist only the four fields needed by programme lookups.
             programmeBatch.push({
-              id: p.sourceId + '|' + p.generation + '|p' + programmeCount,
-              sourceId: p.sourceId, generation: p.generation, channelId: item.channel,
-              start: start, stop: stop, title: String(item.title || '').slice(0, 300)
+              channelId: item.channel,
+              start: start,
+              stop: stop,
+              title: String(item.title || '').slice(0, 300)
             });
           }
         });
