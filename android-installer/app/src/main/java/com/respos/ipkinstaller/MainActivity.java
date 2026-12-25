@@ -120,8 +120,9 @@ public class MainActivity extends Activity {
         String cmd="luna-send -i -f luna://com.webos.appInstallService/dev/install '{\"id\":\"com.ares.defaultName\",\"ipkUrl\":\""+remote+"\",\"subscribe\":true}'\n";
         writeCommand(tv,cmd);
         String result=readInstall(tv,120000);
-        boolean installed = java.util.regex.Pattern.compile("\\"state\\"\\s*:\\s*\\"installed\\"").matcher(result).find()
-                || java.util.regex.Pattern.compile("\\"statusValue\\"\\s*:\\s*30(?:\\D|$)").matcher(result).find();
+        String compactResult=result.replaceAll("\\s+","");
+        boolean installed = compactResult.contains("\\"state\\":\\"installed\\"")
+                || compactResult.contains("\\"statusValue\\":30");
         if(!installed) throw new IOException("Нет подтверждения установки. Ответ TV: "+result);
         progress.setProgress(100); say("УСПЕШНО: webOS подтвердила установку");
         tv.close();
@@ -238,9 +239,10 @@ public class MainActivity extends Activity {
                 if(ch<0) break;
                 b.append((char)ch);
                 String result=b.toString();
-                if(java.util.regex.Pattern.compile("\\"state\\"\\s*:\\s*\\"installed\\"").matcher(result).find()
-                        || java.util.regex.Pattern.compile("\\"statusValue\\"\\s*:\\s*30(?:\\D|$)").matcher(result).find()
-                        || java.util.regex.Pattern.compile("\\"returnValue\\"\\s*:\\s*false").matcher(result).find()) return result;
+                String compactResult=result.replaceAll("\\s+","");
+                if(compactResult.contains("\\"state\\":\\"installed\\"")
+                        || compactResult.contains("\\"statusValue\\":30")
+                        || compactResult.contains("\\"returnValue\\":false")) return result;
             } catch(SocketTimeoutException e) {}
         }
         return b.toString();
