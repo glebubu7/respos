@@ -120,7 +120,9 @@ public class MainActivity extends Activity {
         String cmd="luna-send -i -f luna://com.webos.appInstallService/dev/install '{\"id\":\"com.ares.defaultName\",\"ipkUrl\":\""+remote+"\",\"subscribe\":true}'\n";
         writeCommand(tv,cmd);
         String result=readInstall(tv,120000);
-        if(!(result.contains("\"state\":\"installed\"") || result.contains("\"statusValue\":30"))) throw new IOException("Нет подтверждения установки. Ответ TV: "+result);
+        boolean installed = java.util.regex.Pattern.compile("\\"state\\"\\s*:\\s*\\"installed\\"").matcher(result).find()
+                || java.util.regex.Pattern.compile("\\"statusValue\\"\\s*:\\s*30(?:\\D|$)").matcher(result).find();
+        if(!installed) throw new IOException("Нет подтверждения установки. Ответ TV: "+result);
         progress.setProgress(100); say("УСПЕШНО: webOS подтвердила установку");
         tv.close();
     }
@@ -214,13 +216,15 @@ public class MainActivity extends Activity {
                 if(ch==-2) continue;
                 if(ch<0) break;
                 b.append((char)ch);
-                // The TV shell echoes the command itself, which also contains
-                // the marker. Ignore that first occurrence and wait for the
-                // second occurrence: the actual output produced by echo.
-                int first=b.indexOf(marker);
-                int markerAt=first<0 ? -1 : b.indexOf(marker,first+marker.length());
-                if(markerAt>=0 && (b.indexOf("\n",markerAt)>=0 || b.indexOf("\r",markerAt)>=0))
-                    return b.toString();
+                // Do not depend on command echo: stty -echo is enabled during transfer.
+                java.util.regex.Matcher m=java.util.regex.Pattern
+                        .compile(java.util.regex.Pattern.quote(marker)+"\\d+:\\d+")
+                        .matcher(b);
+                if(m.find()) {
+                    int markerEnd=m.end();
+                    if(b.indexOf("\\n",markerEnd)>=0 || b.indexOf("\\r",markerEnd)>=0)
+                        return b.toString();
+                }
             } catch(SocketTimeoutException e) {}
         }
         return b.toString();
@@ -234,7 +238,9 @@ public class MainActivity extends Activity {
                 if(ch<0) break;
                 b.append((char)ch);
                 String result=b.toString();
-                if(result.contains("\"state\":\"installed\"") || result.contains("\"statusValue\":30") || result.contains("\"returnValue\":false")) return result;
+                if(java.util.regex.Pattern.compile("\\"state\\"\\s*:\\s*\\"installed\\"").matcher(result).find()
+                        || java.util.regex.Pattern.compile("\\"statusValue\\"\\s*:\\s*30(?:\\D|$)").matcher(result).find()
+                        || java.util.regex.Pattern.compile("\\"returnValue\\"\\s*:\\s*false").matcher(result).find()) return result;
             } catch(SocketTimeoutException e) {}
         }
         return b.toString();
