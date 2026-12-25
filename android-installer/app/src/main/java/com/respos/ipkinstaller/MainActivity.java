@@ -96,11 +96,25 @@ public class MainActivity extends Activity {
             writeCommand(tv,"echo TRANSFER_RESULT:0:$(wc -c < '"+remote+"')\r\n");
             transfer=readUntil(tv,"TRANSFER_RESULT:",15000);
         }
-        if(!transfer.contains("TRANSFER_RESULT:0:")) throw new IOException("Ошибка загрузки на TV. Ответ: "+transfer);
-        String resultLine=transfer.substring(transfer.indexOf("TRANSFER_RESULT:")+16).trim().split("\\s")[0];
-        String[] fields=resultLine.split(":");
-        long actual; try { if(fields.length<2) throw new Exception(); actual=Long.parseLong(fields[1]); } catch(Exception e){throw new IOException("Не удалось проверить размер файла на TV: "+transfer);}
-        if(actual!=expected) throw new IOException("Размер IPK не совпал: телефон "+expected+" байт, TV "+actual+" байт");
+        // The Telnet stream contains the echoed shell command first
+        // (TRANSFER_RESULT:$rc:$bytes), followed by the real numeric output.
+        // Parse the last numeric result instead of the first marker occurrence.
+        java.util.regex.Matcher resultMatcher=java.util.regex.Pattern
+                .compile("TRANSFER_RESULT:(\\\\d+):(\\\\d+)")
+                .matcher(transfer);
+        String resultCode=null;
+        long actual=-1;
+        while(resultMatcher.find()) {
+            resultCode=resultMatcher.group(1);
+            try { actual=Long.parseLong(resultMatcher.group(2)); }
+            catch(NumberFormatException ignored) { actual=-1; }
+        }
+        if(resultCode==null || actual<0)
+            throw new IOException("Не удалось прочитать числовой результат передачи: "+transfer);
+        if(!"0".equals(resultCode))
+            throw new IOException("Телевизор сообщил ошибку wget (код "+resultCode+"): "+transfer);
+        if(actual!=expected)
+            throw new IOException("Размер IPK не совпал: телефон "+expected+" байт, TV "+actual+" байт");
         progress.setProgress(65); say("Файл передан и проверен: "+actual+" байт");
         say("Этап 3/4: запуск установки webOS");
         String cmd="luna-send -i -f luna://com.webos.appInstallService/dev/install '{\"id\":\"com.ares.defaultName\",\"ipkUrl\":\""+remote+"\",\"subscribe\":true}'\n";
