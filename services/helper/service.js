@@ -473,6 +473,8 @@ service.register('epgImport', function (message) {
   var programmeChannelCount = 0;
   var indexBytes = 0;
   var programmeChannelSeen = Object.create(null);
+  // The EPG time window is constant for this import; avoid 200k Date.now() calls.
+  var programmeWindowNow = Date.now();
   var storedChannels = 0;
   var storedProgrammes = 0;
   var parseBytes = 0;
@@ -555,8 +557,7 @@ service.register('epgImport', function (message) {
           onProgramme: function (item) {
             var start = item.start;
             var stop = item.stop;
-            var now = Date.now();
-            if (!start || !stop || stop < now - 86400000 || start > now + 7 * 86400000) return;
+            if (!start || !stop || stop < programmeWindowNow - 86400000 || start > programmeWindowNow + 7 * 86400000) return;
             programmeCount += 1;
             if (!programmeChannelSeen[item.channel]) {
               programmeChannelSeen[item.channel] = true;
@@ -612,7 +613,7 @@ service.register('epgImport', function (message) {
           cleanupAndFail(err);
         }
 
-        input = fs.createReadStream(tempFile, { encoding: 'utf8', highWaterMark: 1024 * 1024 });
+        input = fs.createReadStream(tempFile, { encoding: 'utf8', highWaterMark: 4 * 1024 * 1024 });
         input.on('error', parseFailure);
         input.on('data', function (chunk) {
           if (failed || parseFinished) return;
