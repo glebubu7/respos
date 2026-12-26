@@ -1,5 +1,5 @@
-name: Build Respos build054 and publish latest release
-# Build054: batch XMLTV records before disk writes to reduce filesystem overhead
+name: Build Respos build055 and publish latest release
+# Build055: live elapsed and per-stage XMLTV import timers
 
 on:
   workflow_dispatch:
@@ -59,14 +59,14 @@ jobs:
           grep -q 'io.github.glebubu7.respos.service' out/package-info.txt
 
       - name: Add sequential build filename
-        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build054.ipk
+        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build055.ipk
 
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build054-fast-batched-xmltv-import
+          name: respos-1.2.0-build055-fast-batched-xmltv-import
           path: |
-            out/Respos_1.2.0_build054.ipk
+            out/Respos_1.2.0_build055.ipk
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
@@ -79,7 +79,7 @@ jobs:
           name: Respos — Latest
           target_commitish: ${{ github.sha }}
           files: |
-            out/Respos_1.2.0_build054.ipk
+            out/Respos_1.2.0_build055.ipk
             out/respos.manifest.json
             out/package-info.txt
           fail_on_unmatched_files: true
@@ -90,7 +90,7 @@ jobs:
           body: |
             Автоматическая стабильная сборка Respos.
 
-            IPK: `Respos_1.2.0_build054.ipk`
+            IPK: `Respos_1.2.0_build055.ipk`
             Ветка: `${{ github.ref_name }}`
             Коммит: `${{ github.sha }}`
 
