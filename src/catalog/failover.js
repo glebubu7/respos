@@ -4,17 +4,18 @@
  */
 import { openDb, request } from '../store/db.js';
 import { listSources } from './sources.js';
+import { runtimeRead, runtimeWrite } from '../runtimeStore.js';
 
 const HISTORY_KEY = 'respos.streamSuccess.v1';
 const MAX_HISTORY = 600;
 
-function readHistory() {
-  try { return JSON.parse(window.localStorage.getItem(HISTORY_KEY) || '{}') || {}; }
-  catch (error) { return {}; }
+let historyState = {};
+export async function initFailover() {
+  const saved = await runtimeRead(HISTORY_KEY, {});
+  historyState = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
 }
-function writeHistory(value) {
-  try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(value)); } catch (error) {}
-}
+function readHistory() { return historyState; }
+function writeHistory(value) { historyState = value || {}; runtimeWrite(HISTORY_KEY, historyState); }
 function norm(value) {
   return String(value || '').toLowerCase().normalize
     ? String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9а-я]+/gi, ' ').trim().replace(/\s+/g, ' ')
