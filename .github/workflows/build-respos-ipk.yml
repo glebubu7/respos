@@ -1,11 +1,11 @@
-name: Build Respos build060 — build039 base, epg.pw API and /tmp storage
-# Build060: build039 API architecture; runtime EPG data only in /tmp/respos-temp
+name: Build Respos build061 — build039 API base, volatile /tmp storage and banner layout
+# Build061: build039 epg.pw API architecture; runtime records in /tmp/respos-temp; no browser persistent storage
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - build060-epgpw-tmp-cache
+      - build061-banner-layout
     paths:
       - 'appinfo.json'
       - 'package.json'
@@ -24,7 +24,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out build060-epgpw-tmp-cache
+      - name: Check out build061-epgpw-tmp-cache
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
