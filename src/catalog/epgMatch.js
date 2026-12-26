@@ -15,6 +15,10 @@ import { runtimeRead, runtimeWrite, runtimeDelete } from '../runtimeStore.js';
 
 const MAPPING_KEY = 'respos.epgMappings.v1';
 let mappings = {};
+export async function initEpgMappings() {
+  mappings = await runtimeRead(MAPPING_KEY, {});
+  if (!mappings || typeof mappings !== 'object' || Array.isArray(mappings)) mappings = {};
+}
 
 function normaliseId(value) {
   return fold(String(value || '')).replace(/[^a-z0-9а-яё]/g, '');
