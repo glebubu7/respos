@@ -639,13 +639,13 @@ export class PlayerScreen extends Screen {
       : (windowData && (windowData.current || (windowData.next && windowData.next.length)) ? 'XMLTV: OK' : 'JSON: OK · API: НЕТ ДАННЫХ');
     const upcoming = windowData && Array.isArray(windowData.next) ? windowData.next : [];
     const entries = [
-      { label: 'СЕЙЧАС', programme: windowData && windowData.current, empty: 'Нет текущей передачи' },
-      { label: 'ДАЛЕЕ', programme: upcoming[0], empty: 'Нет следующей передачи' },
-      { label: 'ПОТОМ', programme: upcoming[1], empty: 'Нет следующей передачи' },
+      { programme: windowData && windowData.current, empty: 'Нет текущей передачи' },
+      { programme: upcoming[0], empty: 'Нет следующей передачи' },
+      { programme: upcoming[1], empty: 'Нет следующей передачи' },
     ];
     const format = (date) => String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
     entries.forEach((entry, index) => {
-      const section = h('div', { class: 'banner-epg-section banner-epg-slot banner-epg-slot-' + index }, [h('div', { class: 'banner-epg-label' }, entry.label)]);
+      const section = h('div', { class: 'banner-epg-section banner-epg-slot banner-epg-slot-' + index });
       if (entry.programme) {
         const item = entry.programme;
         section.appendChild(h('div', { class: 'banner-epg-title' }, item.title || 'Без названия'));
@@ -673,9 +673,9 @@ export class PlayerScreen extends Screen {
     if (cached && cached.windowData) this.renderBannerEpg(cached.windowData, target, debug);
     else {
       target.innerHTML = '';
-      ['СЕЙЧАС', 'ДАЛЕЕ', 'ПОТОМ'].forEach((label, index) => target.appendChild(h('div', {
+      ['Загрузка телепрограммы…', 'Ожидание данных…', 'Ожидание данных…'].forEach((message, index) => target.appendChild(h('div', {
         class: 'banner-epg-section banner-epg-slot banner-epg-slot-' + index,
-      }, [h('div', { class: 'banner-epg-label' }, label), h('div', { class: 'banner-epg-title' }, index ? 'Ожидание данных…' : 'Загрузка телепрограммы…')])));
+      }, [h('div', { class: 'banner-epg-title' }, message)])));
       if (debug) debug.textContent = 'JSON: OK · ID: поиск · API: ожидание';
     }
     if (cached && Date.now() - cached.cachedAt < EPG_MEMORY_TTL_MS) return;
