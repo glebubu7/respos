@@ -250,6 +250,8 @@ export class SettingsScreen extends Screen {
     const storeDone = ['measure-index', 'validate', 'complete', 'activation', 'activated'].indexOf(progress.stage) >= 0 || (failed && ['validate', 'measure-index'].indexOf(failureStage) >= 0);
     lines.push(['5. Сохранение справочника', isFailureAt(storeStages) ? 'ОШИБКА' : storeDone ? 'ОК — ' + (progress.storedChannels || progress.channels || 0) + ' каналов, ' + (progress.storedProgrammes || progress.programmes || 0) + ' передач' : progress.stage === 'store' || progress.stage === 'measure-index' ? 'В ПРОЦЕССЕ — ' + (progress.storedChannels || 0) + ' каналов, ' + (progress.storedProgrammes || 0) + ' передач' : 'ОЖИДАНИЕ']);
     if (progress.indexBytes) lines.push(['Размер готового справочника', formatBytes(progress.indexBytes)]);
+    if (progress.fileBytes) lines.push(['Размер на диске', formatBytes(progress.fileBytes)]);
+    if (progress.staleTempFiles) lines.push(['Старых XML:', progress.staleTempFiles + ' · ' + formatBytes(progress.staleTempBytes || 0)]);
     if (progress.programmeChannels != null) lines.push(['Каналов с телепрограммой', String(progress.programmeChannels)]);
     if (progress.storageFreeBytes > 0) lines.push(['Свободно во временном хранилище', formatBytes(progress.storageFreeBytes)]);
     if (progress.staleTempFiles) lines.push(['Старые временные XML', progress.staleTempFiles + ' · ' + formatBytes(progress.staleTempBytes || 0)]);
