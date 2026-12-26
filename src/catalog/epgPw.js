@@ -5,7 +5,7 @@
  * matching. Programme data is requested on demand for the tuned channel and
  * cached per channel/day in IndexedDB (never in localStorage).
  */
-import { openDb } from '../store/db.js';
+import { hasLunaBus, lunaCall } from '../net/luna.js';
 import { fetchText } from '../net/http.js';
 import directoryData from '../data/epg-channel.json' with { type: 'json' };
 import { programmeWindow } from './epgQuery.js';
@@ -32,6 +32,39 @@ async function loadDirectory() {
     throw new Error('Встроенный справочник epg.pw имеет неверный формат.');
   }
   return directoryData;
+}
+
+/** Metadata for the channel-ID directory embedded in the IPK. */
+export function getEpgPwDirectoryInfo() {
+  return { directoryLoaded: Array.isArray(directoryData), directoryCount: Array.isArray(directoryData) ? directoryData.length : 0 };
+}
+/** Match playlist channels only when the bundled directory yields one unique ID. */
+export async function matchEpgPwChannels(channels) {
+  const rows = await loadDirectory();
+  const index = Object.create(null);
+  rows.forEach((row) => {
+    [row.name].concat(Array.isArray(row.names) ? row.names : []).forEach((name) => {
+      const key = fold(name);
+      if (!key) return;
+      if (!index[key]) index[key] = Object.create(null);
+      index[key][String(row.id)] = row;
+    });
+  });
+  const matches = Object.create(null), ambiguous = Object.create(null), unmatched = [];
+  (channels || []).forEach((channel) => {
+    if (!channel || !channel.k) return;
+    const candidates = Object.create(null);
+    [channel.n, channel.t].map(fold).filter(Boolean).forEach((key) => {
+      Object.keys(index[key] || {}).forEach((id) => { candidates[id] = index[key][id]; });
+    });
+    const ids = Object.keys(candidates);
+    if (ids.length === 1) {
+      const row = candidates[ids[0]];
+      matches[channel.k] = { channelId: String(row.id), names: [row.name].concat(Array.isArray(row.names) ? row.names : []).filter(Boolean), icon: row.icon || '', method: 'epg.pw-directory' };
+    } else if (ids.length > 1) ambiguous[channel.k] = 'name';
+    else unmatched.push(channel.k);
+  });
+  return { matches, ambiguous, unmatched };
 }
 
 /** Reports directory loading and deterministic channel-ID matching for the player banner. */
@@ -102,36 +135,26 @@ function parseProgrammes(payload, channelId) {
   return rows;
 }
 
+const volatileCache = Object.create(null);
 async function readCache(id) {
-  const db = await openDb();
-  if (!db || !db.objectStoreNames.contains('epgPwCache')) return null;
-  return new Promise((resolve) => {
-    let tx;
-    let value = null;
-    try {
-      tx = db.transaction('epgPwCache', 'readonly');
-      const req = tx.objectStore('epgPwCache').get(id);
-      req.onsuccess = () => { value = req.result || null; };
-    } catch (error) { resolve(null); return; }
-    tx.oncomplete = () => resolve(value);
-    tx.onerror = () => resolve(null);
-    tx.onabort = () => resolve(null);
-  });
+  if (!hasLunaBus()) return volatileCache[id] || null;
+  try {
+    const result = await lunaCall('epgPwCacheRead', { id }, 15000);
+    return result && result.returnValue === true ? (result.record || null) : null;
+  } catch (error) {
+    console.warn('Temporary epg.pw cache read failed:', error);
+    return null;
+  }
 }
-
 async function writeCache(record) {
-  const db = await openDb();
-  if (!db || !db.objectStoreNames.contains('epgPwCache')) return false;
-  return new Promise((resolve) => {
-    let tx;
-    try {
-      tx = db.transaction('epgPwCache', 'readwrite');
-      tx.objectStore('epgPwCache').put(record);
-    } catch (error) { resolve(false); return; }
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => resolve(false);
-    tx.onabort = () => resolve(false);
-  });
+  if (!hasLunaBus()) { volatileCache[record.id] = record; return true; }
+  try {
+    const result = await lunaCall('epgPwCacheWrite', { record }, 30000);
+    return !!(result && result.returnValue === true);
+  } catch (error) {
+    console.warn('Temporary epg.pw cache write failed:', error);
+    return false;
+  }
 }
 
 async function fetchDay(channelId, dateKey) {
