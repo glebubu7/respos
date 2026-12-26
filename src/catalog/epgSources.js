@@ -66,32 +66,8 @@ function defaultName(url) {
 }
 
 /** Adds a source entered manually by the user. */
-export function addEpgSource(name, url) {
-  const normalised = normaliseEpgUrl(url);
-  const existing = sources.find((item) => item.url === normalised);
-  if (existing) {
-    // If the user explicitly adds a URL already discovered in M3U, promote it
-    // to a manual source so later playlist syncs cannot remove it.
-    if (existing.kind === 'discovered') {
-      existing.kind = 'manual';
-      delete existing.playlistId;
-      const manualName = (name || '').trim();
-      if (manualName) existing.name = manualName;
-      save();
-    }
-    return { ...existing };
-  }
-
-  const source = {
-    id: `epg-manual-${Date.now().toString(36)}-${++sequence}`,
-    kind: 'manual',
-    name: (name || '').trim() || defaultName(normalised),
-    url: normalised,
-    enabled: true,
-  };
-  sources.push(source);
-  save();
-  return { ...source };
+export function addEpgSource() {
+  throw new Error('XMLTV отключён. Используется встроенный справочник epg.pw.');
 }
 
 /**
