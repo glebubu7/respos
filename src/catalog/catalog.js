@@ -27,7 +27,7 @@ import { getEpgMatches } from './epgEngine.js';
 export const MAX_CHANNELS = 60000;
 /** Bump when the stored channel shape changes; older records are refetched. */
 const FORMAT = 1;
-const META_KEY = 'respos.catalogMeta.v1';
+let volatileMeta = Object.create(null);
 
 /**
  * @typedef {Object} CatalogMeta
@@ -104,19 +104,8 @@ export async function refreshCatalogEpgMatches() {
 /** Notifies visible screens after channel artwork has been applied. */
 export function notifyCatalogChange() { emit(); }
 
-function readMeta() {
-  try {
-    return JSON.parse(window.localStorage.getItem(META_KEY) || '{}') || {};
-  } catch (e) {
-    return {};
-  }
-}
-
-function writeMeta(all) {
-  try {
-    window.localStorage.setItem(META_KEY, JSON.stringify(all));
-  } catch (e) { /* ignore */ }
-}
+function readMeta() { return volatileMeta; }
+function writeMeta(all) { volatileMeta = all || Object.create(null); }
 
 /** Cached-list metadata for a source, or null when nothing is cached. @returns {CatalogMeta|null} */
 export function catalogMeta(sourceId) {
