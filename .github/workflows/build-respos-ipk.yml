@@ -92,3 +92,5 @@ jobs:
             Коммит: `${{ github.sha }}`
 
             Файл IPK заменяется при каждой успешной сборке этой ветки.
+
+# Trigger build063 after registering this workflow on the default branch.
