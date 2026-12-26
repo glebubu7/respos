@@ -43,6 +43,11 @@ export class SourcesScreen extends Screen {
     focus(this.addButton);
   }
 
+  onShow() {
+    // Re-entering Sources must also start at Add, never at a playlist action.
+    focus(this.addButton);
+  }
+
   mount() {
     this.render();
     this.unsubs.push(onSourcesChange(() => this.render()));
