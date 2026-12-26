@@ -66,7 +66,7 @@ jobs:
         with:
           name: respos-1.2.0-build057-cursor-xmltv-parser
           path: |
-            out/Respos_1.2.0_build056.ipk
+            out/Respos_1.2.0_build057.ipk
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
@@ -79,7 +79,7 @@ jobs:
           name: Respos — Latest
           target_commitish: ${{ github.sha }}
           files: |
-            out/Respos_1.2.0_build056.ipk
+            out/Respos_1.2.0_build057.ipk
             out/respos.manifest.json
             out/package-info.txt
           fail_on_unmatched_files: true
