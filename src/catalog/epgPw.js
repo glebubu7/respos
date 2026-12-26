@@ -34,6 +34,50 @@ async function loadDirectory() {
   return directoryData;
 }
 
+/** Returns bundled API directory health without making a network request. */
+export function getEpgPwDirectoryInfo() {
+  return {
+    directoryLoaded: Array.isArray(directoryData),
+    directoryCount: Array.isArray(directoryData) ? directoryData.length : 0,
+  };
+}
+
+/** Matches playlist channels against the bundled numeric-ID directory in one pass. */
+export async function matchEpgPwChannels(channels) {
+  const rows = await loadDirectory();
+  const index = Object.create(null);
+  rows.forEach((row) => {
+    [row.name].concat(Array.isArray(row.names) ? row.names : []).forEach((name) => {
+      const key = fold(name);
+      if (!key) return;
+      if (!index[key]) index[key] = Object.create(null);
+      index[key][String(row.id)] = row;
+    });
+  });
+  const matches = Object.create(null);
+  const ambiguous = Object.create(null);
+  const unmatched = [];
+  (channels || []).forEach((channel) => {
+    if (!channel || !channel.k) return;
+    const candidates = Object.create(null);
+    [channel.n, channel.t].map(fold).filter(Boolean).forEach((key) => {
+      Object.keys(index[key] || {}).forEach((id) => { candidates[id] = index[key][id]; });
+    });
+    const ids = Object.keys(candidates);
+    if (ids.length === 1) {
+      const row = candidates[ids[0]];
+      matches[channel.k] = {
+        channelId: String(row.id),
+        names: [row.name].concat(Array.isArray(row.names) ? row.names : []).filter(Boolean),
+        icon: row.icon || '',
+        method: 'epg.pw-directory',
+      };
+    } else if (ids.length > 1) ambiguous[channel.k] = 'name';
+    else unmatched.push(channel.k);
+  });
+  return { matches, ambiguous, unmatched };
+}
+
 /** Reports directory loading and deterministic channel-ID matching for the player banner. */
 export async function inspectEpgPwChannel(channel) {
   const names = [channel && channel.n, channel && channel.t]
