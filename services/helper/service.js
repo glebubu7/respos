@@ -101,6 +101,20 @@ service.register('runtimeDataDelete', function (message) {
 
 /* Bounded logo image cache: original files are stored only below /tmp. */
 var LOGO_ROOT = '/tmp/respos-temp/logos';
+service.register('logoCacheClear', function (message) {
+  fs.readdir(LOGO_ROOT, function (err, names) {
+    if (err && err.code === 'ENOENT') { message.respond({ returnValue: true }); return; }
+    if (err) { respondEpgError(message, err); return; }
+    var index = 0;
+    function next(error) {
+      if (error) { respondEpgError(message, error); return; }
+      if (index >= names.length) { message.respond({ returnValue: true }); return; }
+      fs.unlink(path.join(LOGO_ROOT, names[index++]), next);
+    }
+    next(null);
+  });
+});
+
 var LOGO_MAX_BYTES = 2 * 1024 * 1024;
 var logoHttp = require('http');
 var logoHttps = require('https');
