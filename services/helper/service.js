@@ -638,27 +638,45 @@ service.register('epgImport', function (message) {
           cleanupAndFail(err);
         }
 
-        // Keep synchronous parser work bounded on the TV's single JS service
-        // event loop. 4 MB chunks starved Luna progress updates and made the
-        // import look frozen on slower webOS 4 hardware.
-        input = fs.createReadStream(tempFile, { encoding: 'utf8', highWaterMark: 256 * 1024 });
+        // Read the XMLTV file in logical 5 MB parts. Each part is then fed
+        // to the parser in 256 KB slices with an event-loop yield between
+        // slices. This keeps memory bounded and lets Luna/UI progress and
+        // cancellation callbacks run while a part is being parsed.
+        var xmlPartBytes = 5 * 1024 * 1024;
+        var parserSliceChars = 256 * 1024;
+        var xmlPartNumber = 0;
+        input = fs.createReadStream(tempFile, { encoding: 'utf8', highWaterMark: xmlPartBytes });
         input.on('error', parseFailure);
         input.on('data', function (chunk) {
           if (failed || parseFinished) return;
           input.pause();
-          try {
-            parseBytes = input.bytesRead || (parseBytes + Buffer.byteLength(chunk, 'utf8'));
-            failedStage = 'parse';
-            parser.feed(chunk);
-            reportProgress('parse', false);
-          } catch (parseErr) {
-            parseFailure(parseErr);
-            return;
+          xmlPartNumber += 1;
+          var partOffset = 0;
+          function processPartSlice() {
+            if (failed || parseFinished) return;
+            if (partOffset >= chunk.length) {
+              flush(function (writeErr) {
+                if (writeErr) { parseFailure(writeErr); return; }
+                if (!failed && input) input.resume();
+              });
+              return;
+            }
+            var slice = chunk.slice(partOffset, partOffset + parserSliceChars);
+            partOffset += slice.length;
+            try {
+              failedStage = 'parse';
+              parser.feed(slice);
+              parseBytes += Buffer.byteLength(slice, 'utf8');
+              reportProgress('parse', false);
+            } catch (parseErr) {
+              parseFailure(parseErr);
+              return;
+            }
+            // Yield after every bounded slice; do not block the webOS service
+            // event loop for the entire 5 MB part.
+            setTimeout(processPartSlice, 0);
           }
-          flush(function (writeErr) {
-            if (writeErr) { parseFailure(writeErr); return; }
-            if (!failed && input) input.resume();
-          });
+          processPartSlice();
         });
         input.on('end', function () {
           if (failed || parseFinished) return;
