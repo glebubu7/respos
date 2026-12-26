@@ -1,0 +1,58 @@
+name: Build Respos build063 — volatile logo file cache
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - build063-logo-file-cache
+    paths:
+      - 'appinfo.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'build.mjs'
+      - 'scripts/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'services/helper/**'
+      - '.github/workflows/build-respos-ipk.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out build063
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Russian country names
+        run: npm run countries
+      - name: Run tests
+        run: npm test
+      - name: Build and package app plus helper service
+        run: npm run package
+      - name: Verify app and service IDs in the IPK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s out/respos_1.2.0_all.ipk
+          npx ares-package --info out/respos_1.2.0_all.ipk | tee out/package-info.txt
+          grep -q 'io.github.glebubu7.respos' out/package-info.txt
+          grep -q 'io.github.glebubu7.respos.service' out/package-info.txt
+      - name: Add sequential build filename
+        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build063.ipk
+      - name: Upload verified Respos IPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: respos-1.2.0-build063
+          path: |
+            out/Respos_1.2.0_build063.ipk
+            out/respos.manifest.json
+            out/package-info.txt
+          if-no-files-found: error
