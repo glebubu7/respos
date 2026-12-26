@@ -110,3 +110,4 @@ export function releaseLogos(root) {
   const imgs = root.querySelectorAll('img');
   for (let i = 0; i < imgs.length; i += 1) imgs[i].__logo = null;
 }
+
