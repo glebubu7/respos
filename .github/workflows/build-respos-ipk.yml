@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - build064-logo-file-cache
+      - build063-logo-file-cache
     paths:
       - 'appinfo.json'
       - 'package.json'
@@ -24,7 +24,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out build064-logo-cache-banner
+      - name: Check out build063-logo-file-cache
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
