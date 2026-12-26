@@ -29,6 +29,7 @@ import {
 } from './about.js';
 import { showLink } from '../ui/linkDialog.js';
 import { getEpgChannelList, getEpgStatus, refreshEpgSource, removeEpgSourceData, onEpgProgress } from '../catalog/epgEngine.js';
+import { getEpgPwDirectoryInfo } from '../catalog/epgPw.js';
 import { addEpgSource, listEpgSources, setEpgSourceEnabled, removeEpgSource, resetEpgSources } from '../catalog/epgSources.js';
 import { lunaCall } from '../net/luna.js';
 import qrcode from 'qrcode-generator';
@@ -492,29 +493,15 @@ export class SettingsScreen extends Screen {
     }));
 
     section('Телепрограмма (EPG)');
-    const epgSources = this.epgStatusCache;
+    const epgDirectory = getEpgPwDirectoryInfo();
     const epgChannelCount = Object.keys(catalog.epgMatches || {}).length;
     const epgTotalChannels = catalog.channels.length;
-    const epgStoredChannels = epgSources.reduce((sum, source) => sum + Number(source.channels || 0), 0);
-    const epgStoredProgrammes = epgSources.reduce((sum, source) => sum + Number(source.programmes || 0), 0);
-    const epgActiveProgress = this.epgProgressState;
-    const epgProgressText = epgActiveProgress
-      ? (epgActiveProgress.stage === 'parse' ? 'Обработка XMLTV… ' : 'Загрузка… ')
-        + (epgActiveProgress.bytesProcessed ? formatBytes(epgActiveProgress.bytesProcessed) : '')
-        + (epgActiveProgress.programmes ? ' · ' + epgActiveProgress.programmes + ' передач' : '')
-      : '';
     items.push(h('p', { class: 'settings-note' },
-      this.epgStatusLoading ? 'Проверяю сохранённую телепрограмму…'
-        : 'Источников: ' + epgSources.length + ' · в базе: ' + epgStoredChannels + ' каналов и ' + epgStoredProgrammes + ' передач. '
-          + 'Сопоставлено с плейлистом: ' + epgChannelCount + ' из ' + epgTotalChannels + ' каналов.'));
-    if (epgActiveProgress) items.push(h('p', { class: 'settings-note' }, epgProgressText));
-    items.push(this.row('epgRefreshNow', 'Скачать / обновить телепрограмму', epgActiveProgress ? 'Загрузка…' : 'ProgramTV · XMLTV.GZ',
-      () => this.refreshProgramGuide(), 'Загрузить https://ip-tv.dev/epg/epg-lite.xml (обычный XML без .gz) и обработать программу передач.'));
-    items.push(this.row('epgSources', 'Источники и статистика EPG',
-      this.epgStatusLoading ? 'Проверка…' : String(epgSources.length), () => this.manageEpgSources(),
-      epgSources.map((source) => source.name + ': ' + (source.hasData ? source.channels + ' каналов / ' + source.programmes + ' передач' : 'не загружено')).join(' · ') || 'Нет источников'));
-    items.push(this.row('epgMatches', 'Каналы с телепрограммой', epgChannelCount + ' / ' + epgTotalChannels,
-      () => this.editEpgMapping(), 'Нажмите OK, чтобы вручную сопоставить канал плейлиста с XMLTV.'));
+      'Источник: epg.pw API · онлайн-запрос по ID канала. XMLTV отключён. '
+      + (epgDirectory.directoryLoaded ? 'Встроенный справочник загружен: ' + epgDirectory.directoryCount + ' записей. ' : 'Ошибка встроенного справочника ID. ')
+      + 'Ответы API и рабочие данные EPG хранятся только во временной папке /tmp/respos-temp/ и исчезают после перезагрузки ТВ.'));
+    items.push(this.row('epgMatches', 'Каналы с EPG ID', epgChannelCount + ' / ' + epgTotalChannels,
+      () => this.render(), 'Сопоставление по уникальному названию с ID из встроенного epg-channel.json.'));
     
     section('Логотипы телеканалов');
     items.push(this.row('iconsRefresh', 'Обновить логотипы сейчас', 'EPG.ONE · только иконки', async () => {
