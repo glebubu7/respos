@@ -22,6 +22,7 @@ import { initUserData } from './userdata.js';
 import { initIconSources } from './catalog/iconSources.js';
 import { initEpgSources } from './catalog/epgSources.js';
 import { initEpgMappings } from './catalog/epgMatch.js';
+import { initFailover } from './catalog/failover.js';
 import { catalog, loadActive, notifyCatalogChange } from './catalog/catalog.js';
 import { loadChannelIcons, refreshChannelIcons } from './catalog/channelIcons.js';
 import { lastWatched } from './userdata.js';
@@ -142,7 +143,7 @@ let startupComplete = false;
 
 async function start() {
   document.body.classList.toggle('dev', __DEV__);
-  await Promise.all([initSettings(), initSources(), initUserData(), initIconSources(), initEpgSources(), initEpgMappings()]);
+  await Promise.all([initSettings(), initSources(), initUserData(), initIconSources(), initEpgSources(), initEpgMappings(), initFailover()]);
   // Restore the saved playlist before doing non-essential cache maintenance.
   // Logo-cache scanning must never delay the offline-first channel list.
   await loadChannelIcons().catch(() => {});
