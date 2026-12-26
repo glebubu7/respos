@@ -574,12 +574,15 @@ service.register('epgImport', function (message) {
           }
         });
 
-        function flush(done) {
-          var records = channelBatch.splice(0, 1000);
-          var store = 'epgChannels';
-          // Larger batches amortise filesystem and JSON serialisation overhead.
-          if (!records.length) { records = programmeBatch.splice(0, 4000); store = 'epg'; }
-          if (!records.length) { done(null); return; }
+        function flush(done, force) {
+          // Do not write tiny leftovers after every 256 KB XML chunk. Wait
+          // until a useful batch is ready; drain all remaining records at EOF.
+          // This cuts thousands of small filesystem appends on webOS 4.
+          var takeChannels = channelBatch.length >= 1000 || (force && channelBatch.length);
+          var takeProgrammes = !takeChannels && (programmeBatch.length >= 4000 || (force && programmeBatch.length));
+          if (!takeChannels && !takeProgrammes) { done(null); return; }
+          var records = takeChannels ? channelBatch.splice(0, 1000) : programmeBatch.splice(0, 4000);
+          var store = takeChannels ? 'epgChannels' : 'epg';
           var grouped = Object.create(null);
           var keys = [];
           records.forEach(function (record) {
@@ -600,7 +603,7 @@ service.register('epgImport', function (message) {
           function writeNext() {
             if (activeWrites === 0 && (firstWriteError || completedWrites >= keys.length)) {
               if (firstWriteError) { done(firstWriteError); return; }
-              setTimeout(function () { flush(done); }, 0);
+              setTimeout(function () { flush(done, force); }, 0);
               return;
             }
             while (!firstWriteError && activeWrites < maxParallelWrites && nextIndex < keys.length) {
@@ -684,7 +687,7 @@ service.register('epgImport', function (message) {
                 channels: channelCount, programmes: programmeCount, programmeChannels: programmeChannelCount,
                 storedChannels: storedChannels, storedProgrammes: storedProgrammes, indexBytes: indexBytes,
                 bytesReceived: bytesReceived, bytesWritten: bytesWritten, fileBytes: downloadedFileBytes, parseBytes: parseBytes, validated: true
-              });
+              }, true);
               });
             });
           });
