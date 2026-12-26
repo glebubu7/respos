@@ -646,7 +646,7 @@ function downloadLogo(address, redirects, callback) {
 }
 service.register('logoCacheGet', function (message) {
   var address = String(message.payload && message.payload.url || '');
-  if (!/^https?:\\/\\//i.test(address)) { message.respond({ returnValue: false, errorText: 'Invalid logo URL.' }); return; }
+  if (!/^https?:\/\//i.test(address)) { message.respond({ returnValue: false, errorText: 'Invalid logo URL.' }); return; }
   var key = crypto.createHash('sha1').update(address).digest('hex');
   ensureDirectory(LOGO_ROOT, function (mkdirErr) {
     if (mkdirErr) { respondEpgError(message, mkdirErr); return; }
