@@ -1,11 +1,11 @@
-name: Build Respos build039 and publish latest release
-# Build029: ProgramTV current/next guide, title and time only
+name: Build Respos build060 — build039 base, epg.pw API and /tmp storage
+# Build060: build039 API architecture; runtime EPG data only in /tmp/respos-temp
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - feature/icon-source-management
+      - build060-epgpw-tmp-cache
     paths:
       - 'appinfo.json'
       - 'package.json'
@@ -24,7 +24,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out feature/icon-source-management
+      - name: Check out build060-epgpw-tmp-cache
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
@@ -57,14 +57,14 @@ jobs:
           grep -q 'io.github.glebubu7.respos.service' out/package-info.txt
 
       - name: Add sequential build filename
-        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build039.ipk
+        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build060.ipk
 
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build039-epgpw-channel-directory
+          name: respos-1.2.0-build060-epgpw-tmp-cache
           path: |
-            out/Respos_1.2.0_build039.ipk
+            out/Respos_1.2.0_build060.ipk
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
@@ -76,7 +76,7 @@ jobs:
           name: Respos — Latest
           target_commitish: ${{ github.sha }}
           files: |
-            out/Respos_1.2.0_build039.ipk
+            out/Respos_1.2.0_build060.ipk
             out/respos.manifest.json
             out/package-info.txt
           fail_on_unmatched_files: true
@@ -87,7 +87,7 @@ jobs:
           body: |
             Автоматическая стабильная сборка Respos.
 
-            IPK: `Respos_1.2.0_build039.ipk`
+            IPK: `Respos_1.2.0_build060.ipk`
             Ветка: `${{ github.ref_name }}`
             Коммит: `${{ github.sha }}`
 
