@@ -171,7 +171,7 @@ export function removeEpgMapping(channelKey) {
   const mappings = getEpgMappings();
   if (!Object.prototype.hasOwnProperty.call(mappings, channelKey)) return false;
   delete mappings[channelKey];
-  window.localStorage.setItem(MAPPING_KEY, JSON.stringify(mappings));
+  runtimeWrite(MAPPING_KEY, mappings);
   return true;
 }
 
