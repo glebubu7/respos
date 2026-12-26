@@ -633,8 +633,12 @@ export class PlayerScreen extends Screen {
   renderBannerEpg(windowData, target, debug) {
     if (!target) return;
     target.innerHTML = '';
-    if (debug) debug.textContent = windowData && (windowData.current || (windowData.next && windowData.next.length))
-      ? 'XMLTV: локальная база · OK' : 'XMLTV: нет данных в локальной базе';
+    if (debug) {
+      const status = windowData && windowData.epgPwStatus;
+      debug.textContent = status && status.apiLoaded
+        ? 'epg.pw · ID ' + status.channelId + ' · ' + status.programmeCount + ' передач'
+        : 'epg.pw: нет данных для канала';
+    }
     const upcoming = windowData && Array.isArray(windowData.next) ? windowData.next : [];
     const entries = [
       { programme: windowData && windowData.current, empty: 'Нет текущей передачи' },
@@ -674,17 +678,17 @@ export class PlayerScreen extends Screen {
       ['Загрузка телепрограммы…', 'Ожидание данных…', 'Ожидание данных…'].forEach((message, index) => target.appendChild(h('div', {
         class: 'banner-epg-section banner-epg-slot banner-epg-slot-' + index,
       }, [h('div', { class: 'banner-epg-title' }, message)])));
-      if (debug) debug.textContent = 'XMLTV: чтение локальной базы…';
+      if (debug) debug.textContent = 'epg.pw: запрос телепрограммы…';
     }
     if (cached && Date.now() - cached.cachedAt < EPG_MEMORY_TTL_MS) return;
     try {
-      const windowData = await getEpgWindow(match && match.channelId || '', channel.n, Date.now(), 2);
+      const windowData = await getEpgWindow(match && match.channelId || '', channel.n, Date.now(), 2, channel);
       if (requestId !== this.epgBannerRequest || this.channel() !== channel) return;
       epgWindowMemory.set(key, { windowData, cachedAt: Date.now() });
       if (this.bannerEl.classList.contains('visible')) this.renderBannerEpg(windowData, target, debug);
     } catch (error) {
       if (requestId !== this.epgBannerRequest || this.channel() !== channel) return;
-      if (!cached) { this.renderBannerEpg(null, target, debug); if (debug) debug.textContent = 'XMLTV: ошибка чтения локальной базы'; }
+      if (!cached) { this.renderBannerEpg(null, target, debug); if (debug) debug.textContent = 'epg.pw: ошибка API'; }
       console.warn('Channel banner EPG failed:', error);
     }
   }
