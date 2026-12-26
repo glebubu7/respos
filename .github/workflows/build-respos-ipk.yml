@@ -1,11 +1,11 @@
-name: Build Respos build061 — build039 API base, volatile /tmp storage and banner layout
-# Build061: API-only EPG; runtime records are volatile and kept in /tmp/respos-temp; banner compact layout.
+name: Build Respos build063 — build039 API base, volatile /tmp storage and banner layout
+# Build063: API-only EPG; runtime records are volatile and kept in /tmp/respos-temp; banner compact layout.
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - build061-banner-layout
+      - build063-banner-layout
     paths:
       - 'appinfo.json'
       - 'package.json'
@@ -24,7 +24,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out build061-banner-layout
+      - name: Check out build063-banner-layout
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
@@ -57,14 +57,14 @@ jobs:
           grep -q 'io.github.glebubu7.respos.service' out/package-info.txt
 
       - name: Add sequential build filename
-        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build061.ipk
+        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build063.ipk
 
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build061-api-tmp
+          name: respos-1.2.0-build063-tmp-logo-files
           path: |
-            out/Respos_1.2.0_build061.ipk
+            out/Respos_1.2.0_build063.ipk
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
@@ -76,7 +76,7 @@ jobs:
           name: Respos — Latest
           target_commitish: ${{ github.sha }}
           files: |
-            out/Respos_1.2.0_build061.ipk
+            out/Respos_1.2.0_build063.ipk
             out/respos.manifest.json
             out/package-info.txt
           fail_on_unmatched_files: true
@@ -87,7 +87,7 @@ jobs:
           body: |
             Автоматическая стабильная сборка Respos.
 
-            IPK: `Respos_1.2.0_build061.ipk`
+            IPK: `Respos_1.2.0_build063.ipk`
             Ветка: `${{ github.ref_name }}`
             Коммит: `${{ github.sha }}`
 
