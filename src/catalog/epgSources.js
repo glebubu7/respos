@@ -9,7 +9,7 @@ import { runtimeRead, runtimeWrite, runtimeDelete } from '../runtimeStore.js';
 const STORAGE_KEY = 'respos.epgSources.v1';
 
 let sources = [];
-export async function initEpgSources() { sources = await runtimeRead(STORAGE_KEY, []); if (!Array.isArray(sources)) sources = []; }
+export async function initEpgSources() { sources = []; }
 
 const listeners = [];
 
@@ -122,6 +122,7 @@ export function removeEpgSource(id) {
 }
 
 export function resetEpgSources() {
-  sources = [{ ...DEFAULT_SOURCE }];
-  save();
+  sources = [];
+  runtimeDelete(STORAGE_KEY);
+  listeners.slice().forEach((fn) => fn(listEpgSources()));
 }
