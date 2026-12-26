@@ -45,6 +45,11 @@ export class SettingsScreen extends Screen {
     this.epgProgressModalClose = null;
     this.epgProgressModalBody = null;
     this.epgProgressModalDismissed = false;
+    this.epgImportStartedAt = 0;
+    this.epgStageStartedAt = 0;
+    this.epgCurrentStage = '';
+    this.epgStageDurations = Object.create(null);
+    this.epgProgressTimer = null;
     this.epgDiagnostic = this.readEpgDiagnostic();
     this.epgStatusCache = [];
     this.epgStatusLoading = true;
@@ -115,6 +120,43 @@ export class SettingsScreen extends Screen {
     if (this.section === 'settings') this.render();
   }
 
+  formatEpgDuration(milliseconds) {
+    const total = Math.max(0, Math.floor(Number(milliseconds || 0) / 1000));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    return (hours ? hours + ' ч ' : '') + (minutes ? minutes + ' мин ' : '') + seconds + ' сек';
+  }
+
+  startEpgProgressTimer() {
+    if (this.epgProgressTimer) clearInterval(this.epgProgressTimer);
+    this.epgImportStartedAt = Date.now();
+    this.epgStageStartedAt = this.epgImportStartedAt;
+    this.epgCurrentStage = 'starting';
+    this.epgStageDurations = Object.create(null);
+    this.epgProgressTimer = setInterval(() => {
+      if (this.epgProgressState && !this.epgProgressModalDismissed) {
+        this.updateEpgProgressModal(this.epgProgressState);
+      }
+    }, 1000);
+  }
+
+  trackEpgStage(stage) {
+    if (!stage || stage === this.epgCurrentStage) return;
+    const now = Date.now();
+    if (this.epgCurrentStage && this.epgStageStartedAt) {
+      this.epgStageDurations[this.epgCurrentStage] =
+        (this.epgStageDurations[this.epgCurrentStage] || 0) + (now - this.epgStageStartedAt);
+    }
+    this.epgCurrentStage = stage;
+    this.epgStageStartedAt = now;
+  }
+
+  stopEpgProgressTimer() {
+    if (this.epgProgressTimer) clearInterval(this.epgProgressTimer);
+    this.epgProgressTimer = null;
+  }
+
   closeEpgProgressModal() {
     const close = this.epgProgressModalClose;
     this.epgProgressModalClose = null;
@@ -145,6 +187,7 @@ export class SettingsScreen extends Screen {
         },
       });
     }
+    this.trackEpgStage(progress.stage);
     const body = this.epgProgressModalBody;
     if (!body) return;
     body.innerHTML = '';
@@ -169,6 +212,17 @@ export class SettingsScreen extends Screen {
       ['Источник', progress.sourceName || progress.sourceId || '—'],
       ['Текущий этап', stageNames[progress.stage] || progress.stage || 'Ожидание'],
     ];
+    if (this.epgImportStartedAt) {
+      const now = Date.now();
+      lines.push(['Общее время импорта', this.formatEpgDuration(now - this.epgImportStartedAt)]);
+      lines.push(['Время текущего этапа', this.formatEpgDuration(now - (this.epgStageStartedAt || now))]);
+      const durations = Object.keys(this.epgStageDurations).filter((key) => this.epgStageDurations[key] > 0);
+      if (durations.length) {
+        lines.push(['Затрачено по этапам', durations.map((key) =>
+          (stageNames[key] || key) + ' — ' + this.formatEpgDuration(this.epgStageDurations[key])
+        ).join('; ')]);
+      }
+    }
     const bytes = Number(progress.bytesReceived || progress.bytesProcessed || 0);
     const bytesWritten = Number(progress.bytesWritten || 0);
     const writePendingBytes = Number(progress.writePendingBytes || 0);
@@ -201,6 +255,7 @@ export class SettingsScreen extends Screen {
     if (progress.parseBytes) lines.push(['Прочитано при обработке', formatBytes(progress.parseBytes)]);
     if (finished) lines.push(['6. Активация телепрограммы', 'ОК — справочник готов к запросам']);
     if (progress.message) lines.push(['Подробности', progress.message]);
+    if (finished || failed) this.stopEpgProgressTimer();
     lines.forEach(([label, value]) => {
       body.appendChild(h('p', { class: 'settings-note epg-progress-line' }, label + ': ' + value));
     });
@@ -213,6 +268,7 @@ export class SettingsScreen extends Screen {
       return;
     }
     this.epgProgressModalDismissed = false;
+    this.startEpgProgressTimer();
     this.updateEpgProgressModal({ stage: 'starting', sourceName: enabled.length === 1 ? enabled[0].name : enabled.length + ' источника' });
     toast('Загружаю телепрограмму из сети…');
     try {
@@ -248,6 +304,7 @@ export class SettingsScreen extends Screen {
       this.saveEpgDiagnostic();
       toast('Не удалось обновить телепрограмму: ' + (error.message || error), 'error');
     }
+    this.stopEpgProgressTimer();
     this.render();
   }
 
@@ -301,6 +358,7 @@ export class SettingsScreen extends Screen {
       const refreshNow = await confirmDialog({ title: 'Загрузить телепрограмму сейчас?', message: source.url, confirm: 'Загрузить', cancel: 'Позже' });
       if (refreshNow) {
         this.epgProgressModalDismissed = false;
+        this.startEpgProgressTimer();
         this.updateEpgProgressModal({ stage: 'starting', sourceName: source.name });
         toast('Загружаю EPG…');
         try {
@@ -309,6 +367,8 @@ export class SettingsScreen extends Screen {
           toast('Телепрограмма загружена');
         } catch (error) {
           toast('Ошибка EPG: ' + (error.message || error), 'error');
+        } finally {
+          this.stopEpgProgressTimer();
         }
       }
     } catch (error) {
