@@ -129,3 +129,22 @@ async function saveChannelIconMap(map, channelCount) {
   // Keep the parsed lookup in RAM for this app session only. The source XML and index are never persisted.
   return true;
 }
+
+function findIcon(channel) {
+  if (!channel) return '';
+  const id = normalise(channel.t || '');
+  if (id && iconMap['id:' + id]) return iconMap['id:' + id].icon || '';
+  const name = normalise(channel.n || '');
+  const match = name && iconMap['name:' + name];
+  return match && match.icon ? match.icon : '';
+}
+
+export function applyChannelIcons(channels) {
+  (channels || []).forEach((channel) => { if (!channel.l) channel.l = findIcon(channel); });
+  return channels;
+}
+
+export async function refreshChannelIcons() {
+  // No XML source is downloaded in the API-only build.
+  return { channels: 0, cached: true, disabled: true };
+}
