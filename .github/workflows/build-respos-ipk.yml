@@ -1,5 +1,5 @@
 name: Build Respos build061 — build039 API base, volatile /tmp storage and banner layout
-# Build061: build039 epg.pw API architecture; runtime records in /tmp/respos-temp; no browser persistent storage
+# Build061: API-only EPG; runtime records are volatile and kept in /tmp/respos-temp; banner compact layout.
 
 on:
   workflow_dispatch:
