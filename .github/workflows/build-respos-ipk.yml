@@ -1,5 +1,5 @@
-name: Build Respos build058 and publish latest release
-# Build057: restore channel logo/name sizing and compact the EPG banner
+name: Build Respos build059 and publish latest release
+# Build059: online epg.pw API with bundled channel-ID directory; XMLTV downloads disabled
 
 on:
   workflow_dispatch:
@@ -59,14 +59,14 @@ jobs:
           grep -q 'io.github.glebubu7.respos.service' out/package-info.txt
 
       - name: Add sequential build filename
-        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build058.ipk
+        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build059.ipk
 
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build058-compact-epg-banner
+          name: respos-1.2.0-build059-online-epgpw-api
           path: |
-            out/Respos_1.2.0_build058.ipk
+            out/Respos_1.2.0_build059.ipk
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
@@ -79,7 +79,7 @@ jobs:
           name: Respos — Latest
           target_commitish: ${{ github.sha }}
           files: |
-            out/Respos_1.2.0_build058.ipk
+            out/Respos_1.2.0_build059.ipk
             out/respos.manifest.json
             out/package-info.txt
           fail_on_unmatched_files: true
@@ -88,9 +88,9 @@ jobs:
           draft: false
           prerelease: false
           body: |
-            Автоматическая сборка Respos build058 с компактным блоком телепрограммы без жёлтых плашек и с восстановленным размером логотипа и названия канала.
+            Автоматическая сборка Respos build059 с онлайн-телепрограммой epg.pw по встроенному справочнику ID без загрузки XMLTV.
 
-            IPK: `Respos_1.2.0_build058.ipk`
+            IPK: `Respos_1.2.0_build059.ipk`
             Ветка: `${{ github.ref_name }}`
             Коммит: `${{ github.sha }}`
 
