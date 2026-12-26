@@ -4,44 +4,18 @@
  * a particular M3U playlist and are refreshed when that playlist changes.
  */
 
+import { runtimeRead, runtimeWrite, runtimeDelete } from '../runtimeStore.js';
+
 const STORAGE_KEY = 'respos.epgSources.v1';
 
-function load() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed && Array.isArray(parsed.list)) return parsed.list.filter((item) => item && item.kind === 'manual');
-  } catch (e) {
-    // Use an empty list when storage is unavailable or corrupted.
-  }
-  return [];
-}
+let sources = [];
+export async function initEpgSources() { sources = await runtimeRead(STORAGE_KEY, []); if (!Array.isArray(sources)) sources = []; }
 
-const DEFAULT_SOURCE = {
-  id: 'epg-programtv-default', kind: 'manual', builtin: true,
-  name: 'IP-TV EPG Lite', url: 'https://ip-tv.dev/epg/epg-lite.xml', enabled: true,
-};
-
-function withDefaultSource(list) {
-  const next = Array.isArray(list) ? list.slice() : [];
-  const builtin = next.find((item) => item && item.builtin);
-  if (builtin) {
-    builtin.name = DEFAULT_SOURCE.name;
-    builtin.url = DEFAULT_SOURCE.url;
-    builtin.enabled = true;
-  } else {
-    next.unshift({ ...DEFAULT_SOURCE });
-  }
-  return next;
-}
-
-let sources = withDefaultSource(load());
-let sequence = 0;
 const listeners = [];
 
 function save() {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ list: sources }));
+    runtimeWrite(STORAGE_KEY, sources);
   } catch (e) {
     console.warn('Could not save EPG sources', e);
   }
