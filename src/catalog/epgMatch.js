@@ -14,6 +14,7 @@ import { fold } from './model.js';
 import { runtimeRead, runtimeWrite, runtimeDelete } from '../runtimeStore.js';
 
 const MAPPING_KEY = 'respos.epgMappings.v1';
+let mappings = {};
 
 function normaliseId(value) {
   return fold(String(value || '')).replace(/[^a-z0-9а-яё]/g, '');
@@ -148,19 +149,11 @@ export function matchEpgChannels(channels, epgChannels, manualMappings) {
 }
 
 /** Returns a copy of explicit user mappings (M3U channel key → XMLTV ID). */
-export function getEpgMappings() {
-  try {
-    const value = JSON.parse(null || '{}');
-    return value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {};
-  } catch (e) {
-    return {};
-  }
-}
+export function getEpgMappings() { return { ...mappings }; }
 
 /** Saves or replaces an explicit channel mapping. */
 export function setEpgMapping(channelKey, channelId) {
   if (!channelKey || !channelId) throw new Error('Both channel and XMLTV ID are required.');
-  const mappings = getEpgMappings();
   mappings[channelKey] = channelId;
   runtimeWrite(MAPPING_KEY, mappings);
   return mappings;
@@ -168,7 +161,6 @@ export function setEpgMapping(channelKey, channelId) {
 
 /** Removes one explicit mapping. */
 export function removeEpgMapping(channelKey) {
-  const mappings = getEpgMappings();
   if (!Object.prototype.hasOwnProperty.call(mappings, channelKey)) return false;
   delete mappings[channelKey];
   runtimeWrite(MAPPING_KEY, mappings);
@@ -177,5 +169,6 @@ export function removeEpgMapping(channelKey) {
 
 /** Clears all explicit mappings. */
 export function resetEpgMappings() {
+  mappings = {};
   runtimeDelete(MAPPING_KEY);
 }
