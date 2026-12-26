@@ -16,7 +16,9 @@ import { Sidebar } from './ui/sidebar.js';
 import { registerNavigation, openSection, openItem } from './ui/navigate.js';
 import { closeTopModal, confirmDialog, hasModal } from './ui/overlay.js';
 import { initLogoCache } from './cache/logoCache.js';
-import { getSettings, onSettingsChange, updateSettings } from './settings.js';
+import { getSettings, onSettingsChange, updateSettings, initSettings } from './settings.js';
+import { initSources } from './catalog/sources.js';
+import { initUserData } from './userdata.js';
 import { catalog, loadActive, notifyCatalogChange } from './catalog/catalog.js';
 import { loadChannelIcons, refreshChannelIcons } from './catalog/channelIcons.js';
 import { lastWatched } from './userdata.js';
@@ -137,6 +139,7 @@ let startupComplete = false;
 
 async function start() {
   document.body.classList.toggle('dev', __DEV__);
+  await Promise.all([initSettings(), initSources(), initUserData()]);
   // Restore the saved playlist before doing non-essential cache maintenance.
   // Logo-cache scanning must never delay the offline-first channel list.
   await loadChannelIcons().catch(() => {});
