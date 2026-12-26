@@ -20,7 +20,6 @@ import { getSettings, onSettingsChange, updateSettings } from './settings.js';
 import { catalog, loadActive, notifyCatalogChange } from './catalog/catalog.js';
 import { loadChannelIcons, refreshChannelIcons } from './catalog/channelIcons.js';
 import { lastWatched } from './userdata.js';
-import { refreshDueEpgSources } from './catalog/epgScheduler.js';
 
 import { ChannelsScreen } from './screens/live.js';
 import { SearchScreen } from './screens/search.js';
@@ -152,7 +151,6 @@ async function start() {
   startupComplete = true;
   // The XMLTV guide is read from local persistent storage; download only when
   // its configured age policy says the cached generation is stale.
-  refreshDueEpgSources().catch((error) => console.warn('EPG refresh check failed', error));
 
   if (!getSettings().noticeSeen) {
     await welcomeNotice();
@@ -176,7 +174,7 @@ start();
 // overlapping downloads and only starts a new XMLTV import when it is due.
 const epgRefreshCheckTimer = setInterval(() => {
   if (startupComplete && document.visibilityState !== 'hidden') {
-    refreshDueEpgSources().catch((error) => console.warn('EPG refresh check failed', error));
+
   }
 }, 15 * 60 * 1000);
 
@@ -191,7 +189,7 @@ async function refreshAfterResume() {
   resumeRefresh = (async () => {
     try {
       await loadActive();
-      await refreshDueEpgSources().catch((error) => console.warn('EPG refresh after resume failed', error));
+
       await loadChannelIcons();
       await refreshChannelIcons(catalog.channels, false);
       notifyCatalogChange();
