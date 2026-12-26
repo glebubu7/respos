@@ -7,6 +7,8 @@
  * has changed. Items are scoped to the source they came from.
  */
 
+import { runtimeRead, runtimeWrite, runtimeDelete } from './runtimeStore.js';
+
 const KEY_FAV = 'respos.favourites.v1';
 const KEY_RECENT = 'respos.recent.v1';
 const KEY_FAILED = 'respos.failed.v1';
@@ -18,7 +20,7 @@ const MAX_FAILED = 2000;
 
 function read(key, fallback) {
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = null;
     return raw ? JSON.parse(raw) : fallback;
   } catch (e) {
     return fallback;
@@ -27,7 +29,7 @@ function read(key, fallback) {
 
 function write(key, value) {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    runtimeWrite(key, value);
   } catch (e) {
     console.warn('could not save', key, e);
   }
@@ -83,7 +85,7 @@ function findFavouriteChannel(favourite, current) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-let favourites = read(KEY_FAV, []);
+let favourites = [];
 
 // Migration: keep favourite metadata, but never retain obsolete stream URLs.
 let favouritesMigrated = false;
@@ -103,9 +105,23 @@ favourites = favourites.map((f) => {
   return { ...f, ch };
 });
 
-if (favouritesMigrated) write(KEY_FAV, favourites);
-let recent = read(KEY_RECENT, []);
-let failed = new Set(read(KEY_FAILED, []));
+let recent = [];
+let failed = new Set();
+
+export async function initUserData() {
+  favourites = await runtimeRead(KEY_FAV, []);
+  recent = await runtimeRead(KEY_RECENT, []);
+  failed = new Set(await runtimeRead(KEY_FAILED, []));
+  favouritesMigrated = false;
+  favourites = (favourites || []).map((f) => {
+    if (!f || !f.ch) return f;
+    const ch = { ...f.ch };
+    if (!ch.t && String(ch.k || '').startsWith('id:')) ch.t = ch.k.slice(3);
+    if (Array.isArray(ch.s) && ch.s.length) { ch.s = []; favouritesMigrated = true; }
+    return { ...f, ch };
+  });
+  if (favouritesMigrated) write(KEY_FAV, favourites);
+}
 const listeners = [];
 
 function changed() {
@@ -263,7 +279,7 @@ export function resetUserData() {
   failed = new Set();
   for (const k of [KEY_FAV, KEY_RECENT, KEY_FAILED]) {
     try {
-      window.localStorage.removeItem(k);
+      runtimeDelete(k);
     } catch (e) { /* ignore */ }
   }
   changed();
