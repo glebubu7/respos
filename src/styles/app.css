@@ -1878,18 +1878,18 @@ body.no-sidebar .content {
 .epg-detail-panel .dialog-actions { flex-shrink: 0; }
 
 
-/* Build039: compact three-row EPG banner: current, next and later. */
-.banner { left: 3%; right: 3%; bottom: 2.2rem; padding: .55rem .8rem; border-radius: .45rem; }
-.banner-logo { width: 4.4rem; height: 2.5rem; margin-right: .65rem; }
+/* Build058: keep channel identity prominent; compact EPG without yellow label chips. */
+.banner { left: 3%; right: 3%; bottom: 2.2rem; padding: .85rem 1.15rem; border-radius: .55rem; }
+.banner-logo { width: 8rem; height: 4.5rem; margin-right: 1.1rem; }
 .banner-text { flex: 0 1 29%; }
-.banner-name { font-size: 1.35rem; }
+.banner-name { font-size: 2.1rem; line-height: 1.12; }
 .banner-meta, .banner-badges, .banner-hint { display: none; }
-.banner-position { font-size: .95rem; }
-.banner-epg-debug { font-size: .62rem; }
-.banner-epg { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: .12rem; margin-left: .55rem; padding-left: .55rem; }
-.banner-epg-section.banner-epg-slot { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) auto; align-items: center; gap: .35rem; min-width: 0; padding: .08rem .2rem; border-radius: .15rem; background: transparent; }
-.banner-epg-label { margin: 0; padding: .08rem .2rem; font-size: .58rem; letter-spacing: .04em; }
-.banner-epg-title { display: block; min-width: 0; margin: 0; font-size: .92rem; line-height: 1.1; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: 1; }
-.banner-epg-time { margin: 0; font-size: .68rem; white-space: nowrap; }
-.banner-epg-empty { margin: 0; font-size: .78rem; }
+.banner-position { font-size: 1.05rem; }
+.banner-epg-debug { font-size: .68rem; }
+.banner-epg { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: .12rem; margin-left: .8rem; padding-left: .8rem; }
+.banner-epg-section.banner-epg-slot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem .55rem; min-width: 0; padding: .12rem .15rem; border-radius: 0; background: transparent; }
+.banner-epg-label { display: none; }
+.banner-epg-title { display: block; min-width: 0; margin: 0; font-size: 1.05rem; line-height: 1.15; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: 1; }
+.banner-epg-time { margin: 0; font-size: .78rem; white-space: nowrap; }
+.banner-epg-empty { margin: 0; font-size: .86rem; }
 .banner-epg-progress { display: none; }
