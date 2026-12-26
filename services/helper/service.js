@@ -48,12 +48,13 @@ service.register('fetchText', function (message) {
 /*
  * EPG file store. JS services are the only layer that can access the TV
  * filesystem; the web app talks to these methods over Luna. Keep all paths
- * below /media/internal and derive directory/file names from SHA-1 hashes.
+ * below /tmp/respos-temp and derive directory/file names from SHA-1 hashes.
  */
 var fs = require('fs');
 var path = require('path');
 var crypto = require('crypto');
-var EPG_ROOT = '/media/internal/respos/epg';
+var EPG_ROOT = '/tmp/respos-temp/epg';
+var EPG_PW_CACHE_ROOT = '/tmp/respos-temp/epg-api';
 
 function epgKey(value) {
   return crypto.createHash('sha1').update(String(value || '')).digest('hex');
@@ -66,6 +67,42 @@ function epgGenerationDir(sourceId, generation) {
   if (!generation) throw new Error('EPG generation is required.');
   return path.join(epgSourceDir(sourceId), epgKey(generation));
 }
+function epgPwCacheFile(id) {
+  if (!id) throw new Error('EPG cache key is required.');
+  return path.join(EPG_PW_CACHE_ROOT, epgKey(id) + '.json');
+}
+service.register('epgPwCacheRead', function (message) {
+  var file;
+  try { file = epgPwCacheFile(message.payload && message.payload.id); }
+  catch (err) { respondEpgError(message, err); return; }
+  fs.readFile(file, 'utf8', function (err, text) {
+    if (err && err.code === 'ENOENT') { message.respond({ returnValue: true, record: null }); return; }
+    if (err) { respondEpgError(message, err); return; }
+    try { message.respond({ returnValue: true, record: JSON.parse(text) }); }
+    catch (parseErr) { respondEpgError(message, parseErr); }
+  });
+});
+service.register('epgPwCacheWrite', function (message) {
+  var record = message.payload && message.payload.record;
+  if (!record || !record.id || !Array.isArray(record.programmes)) {
+    message.respond({ returnValue: false, errorCode: 'params', errorText: 'Invalid epg.pw cache record.' });
+    return;
+  }
+  var file, temp;
+  try { file = epgPwCacheFile(record.id); temp = file + '.tmp'; }
+  catch (err) { respondEpgError(message, err); return; }
+  ensureDirectory(EPG_PW_CACHE_ROOT, function (mkdirErr) {
+    if (mkdirErr) { respondEpgError(message, mkdirErr); return; }
+    fs.writeFile(temp, JSON.stringify(record), 'utf8', function (writeErr) {
+      if (writeErr) { respondEpgError(message, writeErr); return; }
+      fs.rename(temp, file, function (renameErr) {
+        if (renameErr) { respondEpgError(message, renameErr); return; }
+        message.respond({ returnValue: true });
+      });
+    });
+  });
+});
+
 function ensureDirectory(dir, callback) {
   fs.mkdir(dir, function (err) {
     if (!err || err.code === 'EEXIST') { callback(null); return; }
