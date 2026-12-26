@@ -579,6 +579,105 @@ service.register('epgImport', function (message) {
   });
 });
 
+
+/* Actual logo image files are stored only in volatile /tmp. */
+var LOGO_ROOT = '/tmp/respos-temp/logos';
+var LOGO_MAX_FILE = 1024 * 1024;
+var LOGO_MAX_TOTAL = 24 * 1024 * 1024;
+var logoHttp = require('http');
+var logoHttps = require('https');
+function logoMimeExt(type) {
+  type = String(type || '').toLowerCase();
+  if (type.indexOf('image/png') === 0) return '.png';
+  if (type.indexOf('image/gif') === 0) return '.gif';
+  if (type.indexOf('image/webp') === 0) return '.webp';
+  if (type.indexOf('image/svg+xml') === 0) return '.svg';
+  return '.jpg';
+}
+function trimLogoFiles(callback) {
+  fs.readdir(LOGO_ROOT, function (err, names) {
+    if (err) { callback(err); return; }
+    var entries = [], pending = names.length;
+    if (!pending) { callback(null); return; }
+    names.forEach(function (name) {
+      var file = path.join(LOGO_ROOT, name);
+      fs.stat(file, function (statErr, stat) {
+        if (!statErr && stat.isFile()) entries.push({ file: file, size: stat.size, time: stat.mtime.getTime() });
+        pending -= 1;
+        if (!pending) {
+          entries.sort(function (a, b) { return a.time - b.time; });
+          var total = entries.reduce(function (sum, item) { return sum + item.size; }, 0);
+          function evict() {
+            if (total <= LOGO_MAX_TOTAL || !entries.length) { callback(null); return; }
+            var item = entries.shift(); total -= item.size;
+            fs.unlink(item.file, function () { evict(); });
+          }
+          evict();
+        }
+      });
+    });
+  });
+}
+function downloadLogo(address, redirects, callback) {
+  var parsed;
+  try { parsed = require('url').parse(address); } catch (e) { callback(e); return; }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') { callback(new Error('Invalid logo URL.')); return; }
+  var lib = parsed.protocol === 'https:' ? logoHttps : logoHttp;
+  var req = lib.get({ hostname: parsed.hostname, port: parsed.port, path: parsed.path, headers: { 'User-Agent': 'Respos webOS', 'Accept': 'image/*' }, rejectUnauthorized: false }, function (res) {
+    if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+      res.resume();
+      if (redirects >= 5) { callback(new Error('Too many logo redirects.')); return; }
+      downloadLogo(require('url').resolve(address, res.headers.location), redirects + 1, callback); return;
+    }
+    if (res.statusCode < 200 || res.statusCode >= 300) { res.resume(); callback(new Error('Logo HTTP ' + res.statusCode)); return; }
+    var type = String(res.headers['content-type'] || '').split(';')[0];
+    if (type.indexOf('image/') !== 0) { res.resume(); callback(new Error('Logo response is not an image.')); return; }
+    var chunks = [], size = 0, ended = false;
+    res.on('data', function (chunk) {
+      size += chunk.length;
+      if (size > LOGO_MAX_FILE) { ended = true; req.abort(); callback(new Error('Logo exceeds 1 MB.')); return; }
+      chunks.push(chunk);
+    });
+    res.on('end', function () { if (!ended) { ended = true; callback(null, Buffer.concat(chunks, size), type); } });
+    res.on('error', function (error) { if (!ended) { ended = true; callback(error); } });
+  });
+  req.setTimeout(15000, function () { req.abort(); callback(new Error('Logo download timed out.')); });
+  req.on('error', function (error) { callback(error); });
+}
+service.register('logoCacheGet', function (message) {
+  var address = String(message.payload && message.payload.url || '');
+  if (!/^https?:\\/\\//i.test(address)) { message.respond({ returnValue: false, errorText: 'Invalid logo URL.' }); return; }
+  var key = crypto.createHash('sha1').update(address).digest('hex');
+  ensureDirectory(LOGO_ROOT, function (mkdirErr) {
+    if (mkdirErr) { respondEpgError(message, mkdirErr); return; }
+    fs.readdir(LOGO_ROOT, function (readErr, names) {
+      if (readErr) { respondEpgError(message, readErr); return; }
+      var cached = names.filter(function (name) { return name.indexOf(key + '.') === 0; })[0];
+      function sendFile(file, type) {
+        fs.readFile(file, function (readErr2, data) {
+          if (readErr2) { respondEpgError(message, readErr2); return; }
+          fs.utimes(file, new Date(), new Date(), function () {});
+          message.respond({ returnValue: true, dataUrl: 'data:' + type + ';base64,' + data.toString('base64'), cached: true });
+        });
+      }
+      if (cached) {
+        var ext = path.extname(cached);
+        var mime = ext === '.png' ? 'image/png' : ext === '.gif' ? 'image/gif' : ext === '.webp' ? 'image/webp' : ext === '.svg' ? 'image/svg+xml' : 'image/jpeg';
+        sendFile(path.join(LOGO_ROOT, cached), mime); return;
+      }
+      downloadLogo(address, 0, function (downloadErr, data, type) {
+        if (downloadErr) { respondEpgError(message, downloadErr); return; }
+        var file = path.join(LOGO_ROOT, key + logoMimeExt(type));
+        fs.writeFile(file, data, function (writeErr) {
+          if (writeErr) { respondEpgError(message, writeErr); return; }
+          trimLogoFiles(function () { sendFile(file, type); });
+        });
+      });
+    });
+  });
+});
+
+
 service.register('probe', function (message) {
   var p = message.payload || {};
   if (!p.url) {
