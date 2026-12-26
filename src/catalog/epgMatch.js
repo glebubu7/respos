@@ -11,6 +11,8 @@
  */
 import { fold } from './model.js';
 
+import { runtimeRead, runtimeWrite, runtimeDelete } from '../runtimeStore.js';
+
 const MAPPING_KEY = 'respos.epgMappings.v1';
 
 function normaliseId(value) {
@@ -148,7 +150,7 @@ export function matchEpgChannels(channels, epgChannels, manualMappings) {
 /** Returns a copy of explicit user mappings (M3U channel key → XMLTV ID). */
 export function getEpgMappings() {
   try {
-    const value = JSON.parse(window.localStorage.getItem(MAPPING_KEY) || '{}');
+    const value = JSON.parse(null || '{}');
     return value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {};
   } catch (e) {
     return {};
@@ -160,7 +162,7 @@ export function setEpgMapping(channelKey, channelId) {
   if (!channelKey || !channelId) throw new Error('Both channel and XMLTV ID are required.');
   const mappings = getEpgMappings();
   mappings[channelKey] = channelId;
-  window.localStorage.setItem(MAPPING_KEY, JSON.stringify(mappings));
+  runtimeWrite(MAPPING_KEY, mappings);
   return mappings;
 }
 
@@ -175,5 +177,5 @@ export function removeEpgMapping(channelKey) {
 
 /** Clears all explicit mappings. */
 export function resetEpgMappings() {
-  window.localStorage.removeItem(MAPPING_KEY);
+  runtimeDelete(MAPPING_KEY);
 }
