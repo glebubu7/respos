@@ -24,7 +24,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out build061-epgpw-tmp-cache
+      - name: Check out build061-banner-layout
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
@@ -62,7 +62,7 @@ jobs:
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build061-epgpw-tmp-cache
+          name: respos-1.2.0-build061-api-tmp
           path: |
             out/Respos_1.2.0_build061.ipk
             out/respos.manifest.json
