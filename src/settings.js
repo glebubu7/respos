@@ -5,6 +5,8 @@
  * data (channel lists, logos) never goes in localStorage — see store/db.js.
  */
 
+import { runtimeRead, runtimeWrite, runtimeDelete } from './runtimeStore.js';
+
 const STORAGE_KEY = 'respos.settings.v1';
 
 /** When the channel list refreshes by itself. */
@@ -56,22 +58,15 @@ export const DEFAULTS = {
   noticeSeen: false,
 };
 
-let current = load();
-const listeners = [];
+let current = Object.assign({}, DEFAULTS);
 
-/** Reads settings from storage, falling back to defaults for missing keys. */
-function load() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    // Older releases defaulted to a 10 MB logo cache. Move that old default
-    // to the larger persistent cache so logos are not constantly evicted.
-    if (parsed.logoBudgetMB === 10) parsed.logoBudgetMB = 100;
-    return Object.assign({}, DEFAULTS, parsed);
-  } catch (e) {
-    return Object.assign({}, DEFAULTS);
-  }
+export async function initSettings() {
+  const parsed = await runtimeRead(STORAGE_KEY, {});
+  if (parsed && parsed.logoBudgetMB === 10) parsed.logoBudgetMB = 100;
+  current = Object.assign({}, DEFAULTS, parsed || {});
+  return current;
 }
+const listeners = [];
 
 /** Returns the current settings object (treat as read-only). */
 export function getSettings() {
@@ -86,7 +81,7 @@ export function updateSettings(patch) {
   const prev = current;
   current = Object.assign({}, current, patch);
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+    runtimeWrite(STORAGE_KEY, current);
   } catch (e) {
     console.warn('could not persist settings', e);
   }
@@ -96,7 +91,7 @@ export function updateSettings(patch) {
 /** Restores every setting to its default (used by "Reset app"). */
 export function resetSettings() {
   try {
-    window.localStorage.removeItem(STORAGE_KEY);
+    runtimeDelete(STORAGE_KEY);
   } catch (e) { /* ignore */ }
   updateSettings(Object.assign({}, DEFAULTS));
 }
