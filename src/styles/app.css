@@ -1867,9 +1867,9 @@ body.no-sidebar .content {
 
 /* Build061: larger channel identity, no colored EPG labels, larger programme text. */
 .banner { left: 3%; right: 3%; bottom: 2.2rem; padding: .55rem .8rem; border-radius: .45rem; }
-.banner-logo { width: 6.2rem; height: 3.55rem; margin-right: .8rem; }
-.banner-text { flex: 0 1 31%; min-width: 0; }
-.banner-name { font-size: 1.8rem; line-height: 1.12; }
+.banner-logo { width: 6.8rem; height: 3.85rem; margin-right: .8rem; }
+.banner-text { flex: 0 1 33%; min-width: 0; }
+.banner-name { font-size: 2.25rem; font-weight: 700; line-height: 1.08; }
 .banner-meta, .banner-badges, .banner-hint { display: none; }
 .banner-position { font-size: 1rem; }
 .banner-epg-debug { font-size: .62rem; }
