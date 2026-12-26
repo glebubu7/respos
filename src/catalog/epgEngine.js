@@ -12,6 +12,7 @@ import { XMLTVStreamParser } from './xmltvStreamParser.ts';
 import { listEpgSources } from './epgSources.js';
 import { programmeWindow, programmesInRange } from './epgQuery.js';
 import { getEpgMappings, matchEpgChannels } from './epgMatch.js';
+import { getEpgPwWindow, matchEpgPwChannels } from './epgPw.js';
 import { fold } from './model.js';
 import { channelEpgBaseName, channelEpgOffsetMinutes, sameEpgProgrammeSchedule } from './epgTime.js';
 import { hasLunaBus, lunaCall, lunaSubscribe } from '../net/luna.js';
@@ -688,21 +689,20 @@ async function resolveXmltvRegionalFeed(channelId, channelName) {
 }
 
 /** Choose a dedicated feed or a verified shared base feed. */
-export async function getEpgWindow(channelId, channelName, now, futureCount) {
-  const resolved = await resolveXmltvRegionalFeed(channelId, channelName);
-  const existing = programmeWindow(resolved.programmes, channelName, now, futureCount, resolved.offsetMinutes);
-  existing.epgFeedStatus = {
-    scheduleMode: resolved.scheduleMode,
-    offsetMinutes: resolved.offsetMinutes,
-    baseChannelId: resolved.baseChannelId || '',
-  };
-  return existing;
+/** Online epg.pw lookup by the bundled channel-ID directory; XMLTV is not downloaded. */
+export async function getEpgWindow(channelId, channelName, now, futureCount, channel) {
+  const sourceChannel = channel || { n: channelName, t: '' };
+  const result = await getEpgPwWindow(sourceChannel, now || Date.now(), futureCount);
+  return result || { previous: null, current: null, next: [], epgPwStatus: { apiLoaded: false, channelId: '', programmeCount: 0 } };
 }
 
-/** Full guide interval uses the same regional-feed decision. */
+/** Full guide uses the same per-channel online API response. */
 export async function getEpgRange(channelId, channelName, from, to) {
-  const resolved = await resolveXmltvRegionalFeed(channelId, channelName);
-  return programmesInRange(resolved.programmes, channelName, from, to, resolved.offsetMinutes);
+  const windowData = await getEpgPwWindow({ n: channelName, t: '' }, from || Date.now(), 10);
+  if (!windowData) return [];
+  return [windowData.previous, windowData.current].concat(windowData.next || [])
+    .filter((item) => item && item.stop > Number(from) && item.start < Number(to))
+    .sort((a, b) => a.start - b.start);
 }
 
 
@@ -712,6 +712,5 @@ export async function getEpgRange(channelId, channelName, from, to) {
  * returned separately and are never guessed.
  */
 export async function getEpgMatches(channels) {
-  const epgChannels = await getEpgChannelList();
-  return matchEpgChannels(channels, epgChannels, getEpgMappings());
+  return matchEpgPwChannels(channels);
 }
