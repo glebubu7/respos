@@ -5,42 +5,21 @@
  * records are never parsed, indexed, stored, or shown. The XML document is
  * transient; only the compact channel-id/name -> logo URL map is persisted.
  */
-import { openDb, request, transaction, walk } from '../store/db.js';
+import { runtimeRead, runtimeWrite } from '../runtimeStore.js';
 import { fetchText } from '../net/http.js';
 import { listIconSources } from './iconSources.js';
 
 export const CHANNEL_ICONS_URL = 'http://epg.one/epg2.xml';
 const STORE_ID = 'epg-one';
 const REFRESH_MS = 24 * 60 * 60 * 1000;
+const RUNTIME_KEY = 'channel-icons-index-v1';
+let lastUpdated = 0;
 let iconMap = Object.create(null);
 let loaded = false;
 let refreshJob = null;
 let cleanupJob = null;
 
-async function clearLegacyGuideData() {
-  if (cleanupJob) return cleanupJob;
-  cleanupJob = (async () => {
-    try {
-      return;
-      const db = await openDb();
-      if (!db) return;
-      await new Promise((resolve) => {
-        let tx;
-        try {
-          tx = db.transaction(['epg', 'epgChannels', 'epgMeta'], 'readwrite');
-          tx.objectStore('epg').clear();
-          tx.objectStore('epgChannels').clear();
-          tx.objectStore('epgMeta').clear();
-        } catch (_) { resolve(); return; }
-        tx.oncomplete = resolve;
-        tx.onerror = resolve;
-        tx.onabort = resolve;
-      });
-
-    } catch (_) { /* cleanup is best-effort; logos remain usable */ }
-  })();
-  return cleanupJob;
-}
+async function clearLegacyGuideData() { return; }
 
 function decode(value) {
   return String(value || '').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
@@ -105,29 +84,21 @@ export function parseChannelIcons(xml) {
  * the former single-JSON record so existing installations upgrade in place.
  */
 export async function loadChannelIcons() {
-  await clearLegacyGuideData();
   if (loaded) return iconMap;
-  const records = []; // Artwork index is RAM-only; never use IndexedDB.
-  if (Array.isArray(records)) {
-    const entries = records.filter((item) => item && Object.prototype.hasOwnProperty.call(item, 'value'));
-    if (entries.length) {
-      iconMap = Object.create(null);
-      entries.forEach((item) => { iconMap[item.id] = item.value; });
-    } else {
-      const legacy = records.find((item) => item && item.id === STORE_ID && item.json);
-      if (legacy) {
-        try { iconMap = JSON.parse(legacy.json) || Object.create(null); } catch (_) { iconMap = Object.create(null); }
-      }
-    }
+  const saved = await runtimeRead(RUNTIME_KEY, null);
+  if (saved && saved.map && typeof saved.map === 'object') {
+    iconMap = saved.map;
+    lastUpdated = Number(saved.updatedAt) || 0;
   }
   loaded = true;
   return iconMap;
 }
 
-/** Store each channel-id/name lookup separately, avoiding one huge IDB value. */
 async function saveChannelIconMap(map, channelCount) {
-  // Keep the parsed lookup in RAM for this app session only. The source XML and index are never persisted.
-  return true;
+  const record = { map, updatedAt: Date.now(), channels: channelCount };
+  const ok = await runtimeWrite(RUNTIME_KEY, record);
+  if (ok) lastUpdated = record.updatedAt;
+  return ok;
 }
 
 function findIcon(channel) {
@@ -144,7 +115,43 @@ export function applyChannelIcons(channels) {
   return channels;
 }
 
-export async function refreshChannelIcons() {
-  // No XML source is downloaded in the API-only build.
-  return { channels: 0, cached: true, disabled: true };
+export async function refreshChannelIcons(channels, force) {
+  if (refreshJob) return refreshJob;
+  refreshJob = (async () => {
+    await loadChannelIcons();
+    if (!force && lastUpdated && Date.now() - lastUpdated < REFRESH_MS && Object.keys(iconMap).length) {
+      applyChannelIcons(channels);
+      return { channels: Object.keys(iconMap).filter((key) => key.indexOf('id:') === 0).length, cached: true };
+    }
+    const sources = listIconSources();
+    const merged = Object.create(null);
+    let totalChannels = 0;
+    const errors = [];
+    for (const source of sources) {
+      try {
+        // This is a separate logo-only feed. fetchText stops before programme
+        // records; no EPG programme data is downloaded or parsed.
+        const xml = await fetchText(source.url, { stopAt: '<programme', preferService: true });
+        const parsed = parseChannelIcons(xml);
+        if (!parsed.channels) throw new Error('В XML не найдены каналы с логотипами.');
+        Object.keys(parsed.map).forEach((key) => {
+          if (!Object.prototype.hasOwnProperty.call(merged, key)) merged[key] = parsed.map[key];
+          else if (merged[key] === null && parsed.map[key]) merged[key] = parsed.map[key];
+        });
+        totalChannels += parsed.channels;
+      } catch (error) { errors.push(source.name + ': ' + (error.message || error)); }
+    }
+    if (!totalChannels) {
+      applyChannelIcons(channels);
+      if (Object.keys(iconMap).length) return { channels: Object.keys(iconMap).filter((key) => key.indexOf('id:') === 0).length, cached: true, warning: errors.join('; ') };
+      throw new Error(errors.length ? errors.join('; ') : 'Нет доступных источников логотипов.');
+    }
+    iconMap = merged;
+    loaded = true;
+    applyChannelIcons(channels);
+    const saved = await saveChannelIconMap(iconMap, totalChannels);
+    if (!saved) return { channels: totalChannels, cached: false, warning: 'Логотипы загружены в память приложения, но запись индекса в /tmp не удалась.' };
+    return { channels: totalChannels, cached: false, errors };
+  })();
+  try { return await refreshJob; } finally { refreshJob = null; }
 }
