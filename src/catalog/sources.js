@@ -13,6 +13,8 @@
  * plain M3U address are covered by playlist sources.
  */
 
+import { runtimeRead, runtimeWrite, runtimeDelete } from '../runtimeStore.js';
+
 const STORAGE_KEY = 'respos.sources.v1';
 
 /**
@@ -23,21 +25,17 @@ const STORAGE_KEY = 'respos.sources.v1';
  * @property {string} url
  */
 
-function load() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed && Array.isArray(parsed.list)) return parsed;
-  } catch (e) { /* fall through */ }
-  return { list: [], active: '' };
+let state = { list: [], active: '' };
+export async function initSources() {
+  const saved = await runtimeRead(STORAGE_KEY, null);
+  if (saved && Array.isArray(saved.list)) state = saved;
 }
 
-let state = load();
 const listeners = [];
 
 function save() {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    runtimeWrite(STORAGE_KEY, state);
   } catch (e) {
     console.warn('could not save sources', e);
   }
@@ -150,5 +148,6 @@ export function removeSource(id) {
 /** Forgets every playlist (used by "Reset app"). */
 export function resetSources() {
   state = { list: [], active: '' };
-  save();
+  runtimeDelete(STORAGE_KEY);
+  for (const fn of listeners.slice()) fn();
 }
