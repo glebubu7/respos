@@ -1,5 +1,5 @@
-name: Build Respos build056 and publish latest release
-# Build056: asynchronous 5 MB XMLTV parts with live progress timers
+name: Build Respos build057 and publish latest release
+# Build057: cursor-based XMLTV parser to avoid repeated buffer suffix copies
 
 on:
   workflow_dispatch:
@@ -59,12 +59,12 @@ jobs:
           grep -q 'io.github.glebubu7.respos.service' out/package-info.txt
 
       - name: Add sequential build filename
-        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build056.ipk
+        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build057.ipk
 
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build056-fast-batched-xmltv-import
+          name: respos-1.2.0-build057-cursor-xmltv-parser
           path: |
             out/Respos_1.2.0_build056.ipk
             out/respos.manifest.json
@@ -88,9 +88,9 @@ jobs:
           draft: false
           prerelease: false
           body: |
-            Автоматическая стабильная сборка Respos.
+            Автоматическая сборка Respos build057 с оптимизированным XMLTV-парсером.
 
-            IPK: `Respos_1.2.0_build056.ipk`
+            IPK: `Respos_1.2.0_build057.ipk`
             Ветка: `${{ github.ref_name }}`
             Коммит: `${{ github.sha }}`
 

@@ -110,58 +110,57 @@ XmltvParser.prototype.addText = function (value, cdata) {
 };
 
 XmltvParser.prototype.process = function (final) {
+  var buf = this.buffer;
+  var pos = 0;
   var lt, amp, safe, end, quote, subsetDepth, i, c, raw;
-  // XMLTV feeds may begin with a UTF-8 BOM. It is not XML whitespace and
-  // must be removed before checking for the <tv> root element.
-  if (!this.rootSeen && this.buffer.charAt(0) === '\uFEFF') {
-    this.buffer = this.buffer.slice(1);
-  }
-  while (this.buffer.length) {
-    lt = this.buffer.indexOf('<');
+  if (!this.rootSeen && buf.charAt(0) === '\uFEFF') pos = 1;
+
+  // Scan the current input with a cursor. The previous implementation
+  // sliced the remaining buffer after every XML token; for a file with
+  // hundreds of thousands of tags that repeatedly copied large suffixes.
+  // Here each token is inspected in-place and the unconsumed tail is copied
+  // only once when feed() returns.
+  while (pos < buf.length) {
+    lt = buf.indexOf('<', pos);
     if (lt < 0) {
+      end = buf.length;
       if (!final) {
-        amp = this.buffer.lastIndexOf('&');
-        if (amp >= 0 && this.buffer.indexOf(';', amp) < 0) {
-          safe = this.buffer.slice(0, amp);
-          this.addText(safe, false);
-          this.buffer = this.buffer.slice(amp);
-          return;
-        }
+        amp = buf.lastIndexOf('&');
+        if (amp >= pos && buf.indexOf(';', amp) < 0) end = amp;
       }
-      this.addText(this.buffer, false);
-      this.buffer = '';
-      return;
+      if (end > pos) this.addText(buf.slice(pos, end), false);
+      pos = end;
+      break;
     }
-    if (lt > 0) {
-      this.addText(this.buffer.slice(0, lt), false);
-      this.buffer = this.buffer.slice(lt);
-    }
-    if (this.buffer.indexOf('<!--') === 0) {
-      end = this.buffer.indexOf('-->');
+    if (lt > pos) this.addText(buf.slice(pos, lt), false);
+    pos = lt;
+
+    if (buf.indexOf('<!--', pos) === pos) {
+      end = buf.indexOf('-->', pos + 4);
       if (end < 0) {
         if (final) throw new Error('Incomplete XML comment');
-        return;
+        break;
       }
-      this.buffer = this.buffer.slice(end + 3);
+      pos = end + 3;
       continue;
     }
-    if (this.buffer.indexOf('<![CDATA[') === 0) {
-      end = this.buffer.indexOf(']]>');
+    if (buf.indexOf('<![CDATA[', pos) === pos) {
+      end = buf.indexOf(']]>', pos + 9);
       if (end < 0) {
         if (final) throw new Error('Incomplete CDATA');
-        return;
+        break;
       }
       if (!this.stack.length) throw new Error('CDATA outside XMLTV root');
-      this.addText(this.buffer.slice(9, end), true);
-      this.buffer = this.buffer.slice(end + 3);
+      this.addText(buf.slice(pos + 9, end), true);
+      pos = end + 3;
       continue;
     }
-    if (/^<!DOCTYPE\b/i.test(this.buffer)) {
+    if (/^<!DOCTYPE\b/i.test(buf.slice(pos, pos + 9))) {
       quote = '';
       subsetDepth = 0;
       end = -1;
-      for (i = 9; i < this.buffer.length; i += 1) {
-        c = this.buffer.charAt(i);
+      for (i = pos + 9; i < buf.length; i += 1) {
+        c = buf.charAt(i);
         if (quote) {
           if (c === quote) quote = '';
         } else if (c === '"' || c === "'") {
@@ -177,42 +176,56 @@ XmltvParser.prototype.process = function (final) {
       }
       if (end < 0) {
         if (final) throw new Error('Incomplete XML DOCTYPE declaration');
-        return;
+        break;
       }
-      this.buffer = this.buffer.slice(end + 1);
+      pos = end + 1;
       continue;
     }
-    if (this.buffer.indexOf('<!') === 0 && !final) {
+    if (buf.charAt(pos + 1) === '!' && !final) {
       var declarations = ['<!--', '<![CDATA[', '<!DOCTYPE'];
       var waitingForDeclaration = false;
       var declarationIndex;
+      var remain = buf.slice(pos);
       for (declarationIndex = 0; declarationIndex < declarations.length; declarationIndex += 1) {
-        if (this.buffer.length < declarations[declarationIndex].length
-            && declarations[declarationIndex].slice(0, this.buffer.length).toLowerCase() === this.buffer.toLowerCase()) {
+        if (remain.length < declarations[declarationIndex].length &&
+            declarations[declarationIndex].slice(0, remain.length).toLowerCase() === remain.toLowerCase()) {
           waitingForDeclaration = true;
           break;
         }
       }
-      if (waitingForDeclaration) return;
+      if (waitingForDeclaration) break;
     }
-    if (this.buffer.indexOf('<!') === 0 && this.buffer.indexOf('--') !== 0) {
+    if (buf.charAt(pos + 1) === '!' && buf.indexOf('<!--', pos) !== pos) {
       throw new Error('Unsupported XML declaration');
     }
-    end = tagEnd(this.buffer);
+
+    quote = '';
+    end = -1;
+    for (i = pos + 1; i < buf.length; i += 1) {
+      c = buf.charAt(i);
+      if (quote) {
+        if (c === quote) quote = '';
+      } else if (c === '"' || c === "'") {
+        quote = c;
+      } else if (c === '>') {
+        end = i;
+        break;
+      }
+    }
     if (end < 0) {
       if (final) throw new Error('Incomplete XML tag');
-      return;
+      break;
     }
-    raw = this.buffer.slice(1, end).trim();
-    this.buffer = this.buffer.slice(end + 1);
+    raw = buf.slice(pos + 1, end).trim();
+    pos = end + 1;
     if (raw.charAt(0) === '?') {
       if (!/^\?xml(?:\s|\?)/i.test(raw) || this.rootSeen) throw new Error('Unexpected XML processing instruction');
       continue;
     }
     this.processTag(raw);
   }
+  this.buffer = buf.slice(pos);
 };
-
 XmltvParser.prototype.processTag = function (raw) {
   var selfClosing, clean, m, name, attrs, allowed;
   if (!raw) throw new Error('Empty XML tag');
