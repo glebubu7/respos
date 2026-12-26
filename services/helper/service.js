@@ -54,6 +54,50 @@ var fs = require('fs');
 var path = require('path');
 var crypto = require('crypto');
 var EPG_ROOT = '/tmp/respos-temp/epg';
+
+/* General application state store. Every persisted runtime record is kept
+ * under /tmp/respos-temp/app-data; it is intentionally cleared on reboot. */
+var APP_DATA_ROOT = '/tmp/respos-temp/app-data';
+function appDataFile(key) {
+  if (!key) throw new Error('Runtime data key is required.');
+  return path.join(APP_DATA_ROOT, epgKey(key) + '.json');
+}
+service.register('runtimeDataRead', function (message) {
+  var file;
+  try { file = appDataFile(message.payload && message.payload.key); }
+  catch (err) { respondEpgError(message, err); return; }
+  fs.readFile(file, 'utf8', function (err, value) {
+    if (err && err.code === 'ENOENT') { message.respond({ returnValue: true, value: null }); return; }
+    if (err) { respondEpgError(message, err); return; }
+    message.respond({ returnValue: true, value: value });
+  });
+});
+service.register('runtimeDataWrite', function (message) {
+  var p = message.payload || {};
+  var file, temp;
+  try { file = appDataFile(p.key); temp = file + '.tmp'; }
+  catch (err) { respondEpgError(message, err); return; }
+  ensureDirectory(APP_DATA_ROOT, function (mkdirErr) {
+    if (mkdirErr) { respondEpgError(message, mkdirErr); return; }
+    fs.writeFile(temp, String(p.value === undefined ? '' : p.value), 'utf8', function (writeErr) {
+      if (writeErr) { respondEpgError(message, writeErr); return; }
+      fs.rename(temp, file, function (renameErr) {
+        if (renameErr) { respondEpgError(message, renameErr); return; }
+        message.respond({ returnValue: true });
+      });
+    });
+  });
+});
+service.register('runtimeDataDelete', function (message) {
+  var file;
+  try { file = appDataFile(message.payload && message.payload.key); }
+  catch (err) { respondEpgError(message, err); return; }
+  fs.unlink(file, function (err) {
+    if (err && err.code !== 'ENOENT') { respondEpgError(message, err); return; }
+    message.respond({ returnValue: true });
+  });
+});
+
 var EPG_PW_CACHE_ROOT = '/tmp/respos-temp/epg-api';
 
 function epgKey(value) {
