@@ -128,3 +128,4 @@ export async function loadChannelIcons() {
 async function saveChannelIconMap(map, channelCount) {
   // Keep the parsed lookup in RAM for this app session only. The source XML and index are never persisted.
   return true;
+}
