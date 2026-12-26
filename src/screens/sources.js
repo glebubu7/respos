@@ -27,14 +27,20 @@ export class SourcesScreen extends Screen {
     this.el.className = 'screen list-screen no-scroll';
     this.unsubs = [];
     this.listEl = h('div', { class: 'source-list scroll-y nav-group' });
+    // Always land on the Add button when opening Sources. This prevents OK
+    // from accidentally activating the current playlist row (Refresh).
+    this.addButton = h('div', { class: 'button focusable', 'data-autofocus': true, onSelect: () => this.add() }, [icon('plus'), 'Добавить плейлист']);
     this.el.appendChild(h('header', { class: 'page-header' }, [
       h('div', { class: 'page-heading' }, [h('h1', { class: 'page-title' }, 'Источники')]),
-      h('div', { class: 'toolbar' }, [
-        h('div', { class: 'button focusable', onSelect: () => this.add() }, [icon('plus'), 'Добавить плейлист']),
-      ]),
+      h('div', { class: 'toolbar' }, [this.addButton]),
     ]));
     this.el.appendChild(h('p', { class: 'page-intro' }, 'Prosper LG TV doesn’t host or provide any channels and comes with no playlist. Add the address of an M3U playlist you are entitled to watch, for example one from your TV or internet provider.'));
     this.el.appendChild(this.listEl);
+  }
+
+  focusDefault() {
+    // Do not let a remembered playlist row receive OK when this page opens.
+    focus(this.addButton);
   }
 
   mount() {
