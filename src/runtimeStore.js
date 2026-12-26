@@ -5,6 +5,7 @@
 import { hasLunaBus, lunaCall } from './net/luna.js';
 
 const memory = Object.create(null);
+const writeQueues = Object.create(null);
 
 export async function runtimeRead(key, fallback) {
   if (!hasLunaBus()) return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : fallback;
@@ -23,13 +24,19 @@ export async function runtimeRead(key, fallback) {
 export async function runtimeWrite(key, value) {
   memory[key] = value;
   if (!hasLunaBus()) return false;
-  try {
-    const result = await lunaCall('runtimeDataWrite', { key, value: JSON.stringify(value) }, 20000);
-    return !!(result && result.returnValue === true);
-  } catch (error) {
-    console.warn('Temporary runtime write failed:', key, error);
-    return false;
-  }
+  const previous = writeQueues[key] || Promise.resolve();
+  const job = previous.catch(() => false).then(async () => {
+    try {
+      const result = await lunaCall('runtimeDataWrite', { key, value: JSON.stringify(value) }, 20000);
+      return !!(result && result.returnValue === true);
+    } catch (error) {
+      console.warn('Temporary runtime write failed:', key, error);
+      return false;
+    }
+  });
+  writeQueues[key] = job;
+  try { return await job; }
+  finally { if (writeQueues[key] === job) delete writeQueues[key]; }
 }
 
 export async function runtimeDelete(key) {
