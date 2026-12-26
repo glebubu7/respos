@@ -98,6 +98,48 @@ service.register('runtimeDataDelete', function (message) {
   });
 });
 
+
+/* Bounded logo image cache: original files are stored only below /tmp. */
+var LOGO_ROOT = '/tmp/respos-temp/logos';
+var LOGO_MAX_BYTES = 2 * 1024 * 1024;
+var logoHttp = require('http');
+var logoHttps = require('https');
+function logoFile(url) { return path.join(LOGO_ROOT, epgKey(url) + '.img'); }
+service.register('logoCacheGet', function (message) {
+  var url = String(message.payload && message.payload.url || '');
+  if (!/^https?:\\/\\//i.test(url)) { message.respond({ returnValue: false, errorText: 'Invalid logo URL.' }); return; }
+  var file;
+  try { file = logoFile(url); } catch (e) { respondEpgError(message, e); return; }
+  fs.readFile(file, function (readErr, cached) {
+    if (!readErr) { message.respond({ returnValue: true, data: cached.toString('base64'), mime: 'image/' + (path.extname(file) === '.svg' ? 'svg+xml' : 'png'), cached: true }); return; }
+    var lib = url.indexOf('https:') === 0 ? logoHttps : logoHttp;
+    var request;
+    try { request = lib.get(url, { rejectUnauthorized: false, headers: { 'User-Agent': 'Respos webOS' } }, function (res) {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) { res.resume(); message.respond({ returnValue: false, errorText: 'Logo redirect not supported.' }); return; }
+      if (res.statusCode < 200 || res.statusCode >= 300) { res.resume(); message.respond({ returnValue: false, errorText: 'Logo HTTP ' + res.statusCode }); return; }
+      var chunks = [], size = 0, done = false;
+      res.on('data', function (chunk) {
+        size += chunk.length;
+        if (size > LOGO_MAX_BYTES && !done) { done = true; request.abort(); message.respond({ returnValue: false, errorText: 'Logo exceeds 2 MB.' }); }
+        else if (!done) chunks.push(chunk);
+      });
+      res.on('end', function () {
+        if (done) return;
+        var data = Buffer.concat(chunks);
+        ensureDirectory(LOGO_ROOT, function (mkdirErr) {
+          if (mkdirErr) { respondEpgError(message, mkdirErr); return; }
+          fs.writeFile(file, data, function (writeErr) {
+            if (writeErr) { respondEpgError(message, writeErr); return; }
+            message.respond({ returnValue: true, data: data.toString('base64'), mime: String(res.headers['content-type'] || 'image/png').split(';')[0], cached: false });
+          });
+        });
+      });
+    }); } catch (e) { message.respond({ returnValue: false, errorText: e.message }); return; }
+    request.setTimeout(12000, function () { request.abort(); });
+    request.on('error', function (e) { message.respond({ returnValue: false, errorText: e.message }); });
+  });
+});
+
 var EPG_PW_CACHE_ROOT = '/tmp/respos-temp/epg-api';
 
 function epgKey(value) {
