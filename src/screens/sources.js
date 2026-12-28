@@ -8,7 +8,7 @@ import { Screen } from '../ui/router.js';
 import { focus, focusFirst } from '../nav/focus.js';
 import {
   activeSource, addSource, defaultName, listSources, normaliseUrl,
-  onSourcesChange, removeSource, setActiveSource, updateSource,
+  onSourcesChange, removeSource, setActiveSource, updateSource, sourcesPersistenceStatus,
 } from '../catalog/sources.js';
 import {
   catalogMeta, deleteCatalog, isRefreshing, onCatalogChange, refresh, reloadActive,
@@ -35,6 +35,8 @@ export class SourcesScreen extends Screen {
       h('div', { class: 'toolbar' }, [this.addButton]),
     ]));
     this.el.appendChild(h('p', { class: 'page-intro' }, 'Prosper LG TV doesn’t host or provide any channels and comes with no playlist. Add the address of an M3U playlist you are entitled to watch, for example one from your TV or internet provider.'));
+    this.storageStatusEl = h('p', { class: 'source-status' });
+    this.el.appendChild(this.storageStatusEl);
     this.el.appendChild(this.listEl);
   }
 
@@ -61,6 +63,13 @@ export class SourcesScreen extends Screen {
 
   /** Redraws the list, keeping the highlight on the same source. */
   render() {
+    const storage = sourcesPersistenceStatus();
+    this.storageStatusEl.textContent = storage.status === 'error'
+      ? `Ошибка постоянного сохранения плейлистов: ${storage.error}`
+      : storage.status === 'saving' || storage.status === 'loading'
+        ? 'Сохранение списка плейлистов…'
+        : 'Список плейлистов хранится в постоянном JSON-файле.';
+    this.storageStatusEl.classList.toggle('warn', storage.status === 'error');
     const focused = this.listEl.querySelector('.focused');
     const focusedId = focused ? focused.dataset.id : null;
     this.listEl.innerHTML = '';
