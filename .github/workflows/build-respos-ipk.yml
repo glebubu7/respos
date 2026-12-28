@@ -1,5 +1,5 @@
-name: Build Respos build064 — build039 API base, volatile /tmp storage and banner layout
-# Build062: API-only EPG; runtime records are volatile and kept in /tmp/respos-temp; banner compact layout.
+name: Build Respos build065 — persistent playlist JSON and volatile cache
+# Build065: playlists live in one persistent JSON file; EPG, logos and caches remain volatile in /tmp/respos-temp.
 
 on:
   workflow_dispatch:
@@ -57,14 +57,14 @@ jobs:
           grep -q 'io.github.glebubu7.respos.service' out/package-info.txt
 
       - name: Add sequential build filename
-        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build064.ipk
+        run: cp out/respos_1.2.0_all.ipk out/Respos_1.2.0_build065.ipk
 
       - name: Upload verified Respos IPK
         uses: actions/upload-artifact@v4
         with:
-          name: respos-1.2.0-build064-api-tmp
+          name: respos-1.2.0-build065-api-tmp
           path: |
-            out/Respos_1.2.0_build064.ipk
+            out/Respos_1.2.0_build065.ipk
             out/respos.manifest.json
             out/package-info.txt
           if-no-files-found: error
@@ -76,7 +76,7 @@ jobs:
           name: Respos — Latest
           target_commitish: ${{ github.sha }}
           files: |
-            out/Respos_1.2.0_build064.ipk
+            out/Respos_1.2.0_build065.ipk
             out/respos.manifest.json
             out/package-info.txt
           fail_on_unmatched_files: true
@@ -87,10 +87,10 @@ jobs:
           body: |
             Автоматическая стабильная сборка Respos.
 
-            IPK: `Respos_1.2.0_build064.ipk`
+            IPK: `Respos_1.2.0_build065.ipk`
             Ветка: `${{ github.ref_name }}`
             Коммит: `${{ github.sha }}`
 
             Файл IPK заменяется при каждой успешной сборке этой ветки.
 
-# Trigger build064 after registering this workflow on the default branch.
+# Trigger build065 after registering this workflow on the default branch.
