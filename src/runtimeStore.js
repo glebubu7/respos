@@ -50,3 +50,45 @@ export async function runtimeDelete(key) {
     return false;
   }
 }
+
+
+/**
+ * Persistent playlist metadata. Unlike runtimeRead/runtimeWrite, these records
+ * live outside /tmp and survive a TV reboot. The helper owns the single JSON
+ * file; the browser never writes to the filesystem directly.
+ */
+let persistentSourcesCache = null;
+export async function persistentSourcesRead() {
+  if (!hasLunaBus()) return persistentSourcesCache;
+  const result = await lunaCall('playlistStoreRead', {}, 12000);
+  if (!result || result.returnValue !== true) {
+    throw new Error(result && result.errorText ? result.errorText : 'Could not read the persistent playlist file.');
+  }
+  if (result.value === null) {
+    persistentSourcesCache = null;
+    return null;
+  }
+  const value = JSON.parse(result.value);
+  persistentSourcesCache = value;
+  return value;
+}
+
+export async function persistentSourcesWrite(value) {
+  persistentSourcesCache = value;
+  if (!hasLunaBus()) throw new Error('Persistent playlist storage is available only on the TV.');
+  const result = await lunaCall('playlistStoreWrite', { value: JSON.stringify(value) }, 20000);
+  if (!result || result.returnValue !== true) {
+    throw new Error(result && result.errorText ? result.errorText : 'Could not save the persistent playlist file.');
+  }
+  return true;
+}
+
+export async function persistentSourcesDelete() {
+  persistentSourcesCache = null;
+  if (!hasLunaBus()) return false;
+  const result = await lunaCall('playlistStoreDelete', {}, 12000);
+  if (!result || result.returnValue !== true) {
+    throw new Error(result && result.errorText ? result.errorText : 'Could not delete the persistent playlist file.');
+  }
+  return true;
+}
