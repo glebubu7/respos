@@ -1,19 +1,12 @@
 /**
- * Channel sources: the M3U playlists the user adds. Only one is active at a
- * time. The app ships with no playlist of its own; until one is added, the
- * channel screens point to Sources.
- *
- * Kept in localStorage (a few hundred bytes). Each source's parsed channel
- * list is cached separately in IndexedDB (see catalog.js).
- *
- * Deliberately not ported from ProsperoTV: Xtream Codes accounts and
- * MAC-address portals (Stalker/Ministra). They are commonly used by
- * resellers whose rights to the channels are unclear, and MAC portals work
- * by presenting a set-top box's identity. Legitimate providers that offer a
- * plain M3U address are covered by playlist sources.
+ * User M3U playlist sources. All source definitions are stored together in
+ * one persistent JSON file on the TV, outside /tmp, so they survive reboot.
+ * Parsed channel lists remain in the separate volatile cache.
  */
-
-import { runtimeRead, runtimeWrite, runtimeDelete } from '../runtimeStore.js';
+import {
+  runtimeRead, runtimeDelete, persistentSourcesRead,
+  persistentSourcesWrite, persistentSourcesDelete,
+} from '../runtimeStore.js';
 
 const STORAGE_KEY = 'respos.sources.v1';
 
@@ -26,20 +19,62 @@ const STORAGE_KEY = 'respos.sources.v1';
  */
 
 let state = { list: [], active: '' };
+let persistenceStatus = 'loading';
+let persistenceError = '';
+let saveQueue = Promise.resolve();
+
 export async function initSources() {
-  const saved = await runtimeRead(STORAGE_KEY, null);
-  if (saved && Array.isArray(saved.list)) state = saved;
+  try {
+    const saved = await persistentSourcesRead();
+    if (saved && Array.isArray(saved.list)) {
+      state = { list: saved.list, active: saved.active || '' };
+    } else {
+      // One-time migration from build064's volatile store.
+      const legacy = await runtimeRead(STORAGE_KEY, null);
+      if (legacy && Array.isArray(legacy.list)) {
+        state = { list: legacy.list, active: legacy.active || '' };
+        await persistentSourcesWrite(state);
+        await runtimeDelete(STORAGE_KEY);
+      }
+    }
+    persistenceStatus = 'saved';
+    persistenceError = '';
+  } catch (error) {
+    persistenceStatus = 'error';
+    persistenceError = error && error.message ? error.message : String(error);
+    console.warn('Persistent playlist storage is unavailable:', error);
+    // Keep any in-memory state available, but never claim it was saved.
+  }
 }
 
 const listeners = [];
 
-function save() {
-  try {
-    runtimeWrite(STORAGE_KEY, state);
-  } catch (e) {
-    console.warn('could not save sources', e);
-  }
+function notify() {
   for (const fn of listeners.slice()) fn();
+}
+
+function save() {
+  const snapshot = JSON.parse(JSON.stringify(state));
+  persistenceStatus = 'saving';
+  persistenceError = '';
+  saveQueue = saveQueue.catch(() => {}).then(() => persistentSourcesWrite(snapshot));
+  saveQueue.then(() => {
+    persistenceStatus = 'saved';
+    persistenceError = '';
+    notify();
+  }).catch((error) => {
+    persistenceStatus = 'error';
+    persistenceError = error && error.message ? error.message : String(error);
+    console.warn('Could not save persistent playlists:', error);
+    notify();
+  });
+  notify();
+  return saveQueue;
+}
+
+/** Current persistent-storage state for the Sources screen. */
+export function sourcesPersistenceStatus() {
+  return { status: persistenceStatus, error: persistenceError };
 }
 
 /** Subscribes to changes of the source list or the active source. */
@@ -61,11 +96,7 @@ export function getSource(id) {
   return state.list.find((s) => s.id === id) || null;
 }
 
-/**
- * The active source: the one chosen last, else the first one added, else
- * null when no playlist has been added yet.
- * @returns {Source|null}
- */
+/** The active source, or the first added source. */
 export function activeSource() {
   return getSource(state.active) || state.list[0] || null;
 }
@@ -77,42 +108,23 @@ export function setActiveSource(id) {
   save();
 }
 
-/**
- * Checks and normalises a playlist address typed on the TV.
- * Adds "http://" when no scheme was typed.
- * @param {string} text
- * @returns {string} the URL
- * @throws {Error} with a message for the user
- */
+/** Checks and normalises a playlist address typed on the TV. */
 export function normaliseUrl(text) {
   let url = (text || '').trim();
   if (!url) throw new Error('Enter the playlist’s address.');
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = `http://${url}`;
   if (!/^https?:\/\//i.test(url)) throw new Error('Only http:// and https:// playlist addresses are supported.');
-  try {
-    // eslint-disable-next-line no-new
-    new URL(url);
-  } catch (e) {
-    throw new Error('That doesn’t look like a web address.');
-  }
+  try { new URL(url); } catch (e) { throw new Error('That doesn’t look like a web address.'); }
   return url;
 }
 
 /** A readable default name for a playlist URL (its host name). */
 export function defaultName(url) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '') || 'Playlist';
-  } catch (e) {
-    return 'Playlist';
-  }
+  try { return new URL(url).hostname.replace(/^www\./, '') || 'Playlist'; }
+  catch (e) { return 'Playlist'; }
 }
 
-/**
- * Adds a playlist source.
- * @param {string} name
- * @param {string} url  already normalised
- * @returns {Source}
- */
+/** Adds a playlist source. */
 export function addSource(name, url) {
   const src = {
     id: `m3u-${Date.now().toString(36)}`,
@@ -121,7 +133,6 @@ export function addSource(name, url) {
     url,
   };
   state.list.push(src);
-  // The first playlist becomes the active one.
   if (!getSource(state.active)) state.active = src.id;
   save();
   return src;
@@ -136,7 +147,7 @@ export function updateSource(id, patch) {
   save();
 }
 
-/** Removes a playlist source; the first remaining one (if any) becomes active. */
+/** Removes a playlist source; the first remaining one becomes active. */
 export function removeSource(id) {
   const before = state.list.length;
   state.list = state.list.filter((s) => s.id !== id);
@@ -148,6 +159,8 @@ export function removeSource(id) {
 /** Forgets every playlist (used by "Reset app"). */
 export function resetSources() {
   state = { list: [], active: '' };
-  runtimeDelete(STORAGE_KEY);
+  saveQueue = saveQueue.catch(() => {}).then(() => persistentSourcesDelete());
+  saveQueue.then(() => { persistenceStatus = 'saved'; persistenceError = ''; notify(); })
+    .catch((error) => { persistenceStatus = 'error'; persistenceError = error.message || String(error); notify(); });
   for (const fn of listeners.slice()) fn();
 }
