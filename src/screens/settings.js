@@ -112,6 +112,31 @@ export class SettingsScreen extends Screen {
     this.render();
   }
 
+  async testRuntimeOverwrite() {
+    const key = 'diagnostics.overwrite-test';
+    const first = JSON.stringify({ probe: 'first', version: 1 });
+    const second = JSON.stringify({ probe: 'second', version: 2 });
+    try {
+      const one = await lunaCall('runtimeDataWrite', { key, value: first }, 20000);
+      if (!one || one.returnValue !== true) throw new Error('Первая запись не выполнена');
+      const two = await lunaCall('runtimeDataWrite', { key, value: second }, 20000);
+      if (!two || two.returnValue !== true) throw new Error('Повторная запись не выполнена');
+      const read = await lunaCall('runtimeDataRead', { key }, 12000);
+      const passed = !!read && read.returnValue === true && read.value === second;
+      let cleanup = false;
+      try {
+        const removed = await lunaCall('runtimeDataDelete', { key }, 12000);
+        cleanup = !!removed && removed.returnValue === true;
+      } catch (e) { /* Keep the single fixed probe file; the next test overwrites it. */ }
+      if (!passed) throw new Error('После второй записи прочиталось не новое содержимое');
+      toast(cleanup
+        ? 'Тест пройден: файл перезаписан, проверен и удалён'
+        : 'Тест пройден: перезапись работает; тестовый файл остался в /tmp');
+    } catch (error) {
+      toast('Тест перезаписи не пройден: ' + (error.message || error), 'error');
+    }
+  }
+
   onShow() {
     this.render();
   }
@@ -529,6 +554,7 @@ export class SettingsScreen extends Screen {
     items.push(this.picker('startWith', 'При запуске открывать', Object.keys(START_MODES).map((k) => ({ label: START_MODES[k], value: k }))));
 
     section('Хранилище');
+    items.push(this.row('runtime-overwrite-test', 'Проверить перезапись файла', 'Запустить', () => this.testRuntimeOverwrite(), 'Создаёт один тестовый файл в /tmp, записывает его повторно, читает и пытается удалить.'));
     items.push(h('p', { class: 'settings-note' }, 'Здесь перечислены данные Respos на телевизоре. Видео не сохраняется.'));
     items.push(this.row('catalogs', 'Сохранённые списки каналов', `${formatBytes(catalogBytes())} · ${plural(catalogCount(), 'list')}`, async () => {
       const ok = await confirmDialog({
