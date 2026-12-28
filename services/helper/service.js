@@ -98,6 +98,83 @@ service.register('runtimeDataDelete', function (message) {
   });
 });
 
+/*
+ * Persistent playlist registry: exactly one JSON file outside /tmp.
+ * The parsed channel catalogue, EPG and logo cache remain volatile.
+ */
+var PLAYLIST_STORE_DIR = '/media/internal/respos';
+var PLAYLIST_STORE_FILE = path.join(PLAYLIST_STORE_DIR, 'playlists.json');
+var PLAYLIST_STORE_MAX_BYTES = 1024 * 1024;
+
+service.register('playlistStoreRead', function (message) {
+  fs.readFile(PLAYLIST_STORE_FILE, 'utf8', function (err, value) {
+    if (err && err.code === 'ENOENT') { message.respond({ returnValue: true, value: null }); return; }
+    if (err) { message.respond({ returnValue: false, errorCode: err.code || 'playlist-read', errorText: 'Не удалось прочитать постоянный файл плейлистов: ' + err.message }); return; }
+    try {
+      var parsed = JSON.parse(value);
+      if (!parsed || !Array.isArray(parsed.list) || typeof parsed.active !== 'string') throw new Error('Неверная структура JSON плейлистов.');
+    } catch (parseErr) {
+      message.respond({ returnValue: false, errorCode: 'playlist-json', errorText: 'Файл плейлистов повреждён: ' + parseErr.message });
+      return;
+    }
+    message.respond({ returnValue: true, value: value });
+  });
+});
+
+service.register('playlistStoreWrite', function (message) {
+  var value = String(message.payload && message.payload.value || '');
+  var parsed;
+  if (!value || Buffer.byteLength(value, 'utf8') > PLAYLIST_STORE_MAX_BYTES) {
+    message.respond({ returnValue: false, errorCode: 'playlist-size', errorText: 'Размер JSON плейлистов недопустим.' });
+    return;
+  }
+  try {
+    parsed = JSON.parse(value);
+    if (!parsed || !Array.isArray(parsed.list) || typeof parsed.active !== 'string' || parsed.list.length > 1000) {
+      throw new Error('Неверная структура списка плейлистов.');
+    }
+    parsed.list.forEach(function (item) {
+      if (!item || typeof item.id !== 'string' || typeof item.name !== 'string' || typeof item.url !== 'string' || item.kind !== 'm3u') {
+        throw new Error('Некорректная запись плейлиста.');
+      }
+    });
+  } catch (validationErr) {
+    message.respond({ returnValue: false, errorCode: 'playlist-json', errorText: 'Не удалось проверить JSON плейлистов: ' + validationErr.message });
+    return;
+  }
+  ensureDirectory(PLAYLIST_STORE_DIR, function (dirErr) {
+    if (dirErr) {
+      message.respond({ returnValue: false, errorCode: dirErr.code || 'playlist-directory', errorText: 'Нет доступа к постоянной папке /media/internal/respos: ' + dirErr.message });
+      return;
+    }
+    var temp = PLAYLIST_STORE_FILE + '.tmp';
+    fs.writeFile(temp, value, { encoding: 'utf8', mode: 384 }, function (writeErr) {
+      if (writeErr) {
+        message.respond({ returnValue: false, errorCode: writeErr.code || 'playlist-write', errorText: 'Не удалось записать постоянный JSON плейлистов: ' + writeErr.message });
+        return;
+      }
+      fs.rename(temp, PLAYLIST_STORE_FILE, function (renameErr) {
+        if (renameErr) {
+          fs.unlink(temp, function () {});
+          message.respond({ returnValue: false, errorCode: renameErr.code || 'playlist-rename', errorText: 'Не удалось заменить JSON-файл плейлистов: ' + renameErr.message });
+          return;
+        }
+        message.respond({ returnValue: true, bytes: Buffer.byteLength(value, 'utf8'), path: PLAYLIST_STORE_FILE });
+      });
+    });
+  });
+});
+
+service.register('playlistStoreDelete', function (message) {
+  fs.unlink(PLAYLIST_STORE_FILE, function (err) {
+    if (err && err.code !== 'ENOENT') {
+      message.respond({ returnValue: false, errorCode: err.code || 'playlist-delete', errorText: 'Не удалось удалить постоянный JSON плейлистов: ' + err.message });
+      return;
+    }
+    message.respond({ returnValue: true });
+  });
+});
+
 var EPG_PW_CACHE_ROOT = '/tmp/respos-temp/epg-api';
 
 function epgKey(value) {
