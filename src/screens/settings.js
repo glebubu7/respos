@@ -379,9 +379,26 @@ export class SettingsScreen extends Screen {
   async openPhoneSetup() {
     if (this.phoneSetupStarting) return;
     this.phoneSetupStarting = true;
+    // webOS 4 can briefly answer "Message not processed" while the helper
+    // service is waking up after the app has resumed. Retry setup calls.
+    const setupCall = async (method, params, timeout) => {
+      let lastError;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const result = await lunaCall(method, params || {}, timeout || 10000);
+          if (!result || result.returnValue === false) {
+            throw new Error(result && result.errorText || 'Служба настройки не обработала запрос');
+          }
+          return result;
+        } catch (error) {
+          lastError = error;
+          if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 700));
+        }
+      }
+      throw lastError;
+    };
     try {
-      const started = await lunaCall('startSetupServer', {}, 10000);
-      if (!started || started.returnValue === false) throw new Error(started && started.errorText || 'Не удалось запустить сервер настройки');
+      const started = await setupCall('startSetupServer', {}, 15000);
       const ip = (started.addresses || []).filter((value) => value && value.indexOf(':') < 0)[0];
       if (!ip) throw new Error('Не удалось определить IP-адрес телевизора');
       const address = 'http://' + ip + ':' + started.port + '/?token=' + encodeURIComponent(started.token);
@@ -391,11 +408,13 @@ export class SettingsScreen extends Screen {
       const image = h('img', { class: 'phone-setup-inline-qr', src: qr.createDataURL(4, 2), alt: 'QR-код управления Respos с телефона' });
       this.phoneSetupQr.innerHTML = '';
       this.phoneSetupQr.appendChild(image);
+      this.phoneSetupQr.appendChild(this.phoneSetupStatus);
+      this.phoneSetupStatus.textContent = 'QR-код готов. Телефон должен быть в той же сети Wi-Fi.';
       this.phoneSetupQr.appendChild(h('div', { class: 'phone-setup-inline-copy' }, [
         h('strong', {}, 'Откройте камеру телефона'),
         h('span', {}, 'Подключите телефон к той же сети Wi-Fi и отсканируйте QR-код.'),
       ]));
-      const publish = () => lunaCall('publishSetupState', {
+      const publish = () => setupCall('publishSetupState', {
         sources: listSources(),
         iconSources: listIconSources(),
         active: activeSource() ? activeSource().id : '',
