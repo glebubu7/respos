@@ -132,6 +132,11 @@
     "aliases": []
   },
   {
+    "name": "1",
+    "id": "UHD1.lu",
+    "aliases": []
+  },
+  {
     "name": "1 Baseball Network",
     "id": "1BaseballNetwork.ve",
     "aliases": []
@@ -1449,11 +1454,6 @@
   {
     "name": "4ever Theater",
     "id": "4everTheater.ua",
-    "aliases": []
-  },
-  {
-    "name": "4K HERiTAGE",
-    "id": "4KHERiTAGE.us",
     "aliases": []
   },
   {
@@ -6545,14 +6545,14 @@
     "aliases": []
   },
   {
-    "name": "Alba XXX HD 1",
+    "name": "Alba XXX 1",
     "id": "AlbaXXXHD1.ru",
     "aliases": [
       "Alba 1"
     ]
   },
   {
-    "name": "Alba XXX HD 2",
+    "name": "Alba XXX 2",
     "id": "AlbaXXXHD2.ru",
     "aliases": []
   },
@@ -8997,7 +8997,7 @@
     "aliases": []
   },
   {
-    "name": "Anixe HD Serie",
+    "name": "Anixe Serie",
     "id": "AnixeHDSerie.de",
     "aliases": []
   },
@@ -10190,6 +10190,11 @@
     "aliases": []
   },
   {
+    "name": "Arena Baltic",
+    "id": "ArenaHDBaltic.lt",
+    "aliases": []
+  },
+  {
     "name": "Arena Esport",
     "id": "ArenaEsport.rs",
     "aliases": [
@@ -10211,11 +10216,6 @@
   {
     "name": "Arena Fight",
     "id": "ArenaFight.si",
-    "aliases": []
-  },
-  {
-    "name": "Arena HD Baltic",
-    "id": "ArenaHDBaltic.lt",
     "aliases": []
   },
   {
@@ -15288,6 +15288,31 @@
     "aliases": []
   },
   {
+    "name": "BBC 1",
+    "id": "BBCUHD1.uk",
+    "aliases": []
+  },
+  {
+    "name": "BBC 2",
+    "id": "BBCUHD2.uk",
+    "aliases": []
+  },
+  {
+    "name": "BBC 3",
+    "id": "BBCUHD3.uk",
+    "aliases": []
+  },
+  {
+    "name": "BBC 4",
+    "id": "BBCUHD4.uk",
+    "aliases": []
+  },
+  {
+    "name": "BBC 5",
+    "id": "BBCUHD5.uk",
+    "aliases": []
+  },
+  {
     "name": "BBC Alba",
     "id": "BBCAlba.uk",
     "aliases": []
@@ -15602,31 +15627,6 @@
   {
     "name": "BBC Two",
     "id": "BBCTwo.uk",
-    "aliases": []
-  },
-  {
-    "name": "BBC UHD 1",
-    "id": "BBCUHD1.uk",
-    "aliases": []
-  },
-  {
-    "name": "BBC UHD 2",
-    "id": "BBCUHD2.uk",
-    "aliases": []
-  },
-  {
-    "name": "BBC UHD 3",
-    "id": "BBCUHD3.uk",
-    "aliases": []
-  },
-  {
-    "name": "BBC UHD 4",
-    "id": "BBCUHD4.uk",
-    "aliases": []
-  },
-  {
-    "name": "BBC UHD 5",
-    "id": "BBCUHD5.uk",
     "aliases": []
   },
   {
@@ -17298,7 +17298,7 @@
     "aliases": []
   },
   {
-    "name": "BeXtreme HD TV",
+    "name": "BeXtreme TV",
     "id": "BeXtremeHDTV.cr",
     "aliases": []
   },
@@ -18721,7 +18721,7 @@
     "aliases": []
   },
   {
-    "name": "BMC-HD TV",
+    "name": "BMC- TV",
     "id": "BMCHDTV.us",
     "aliases": []
   },
@@ -24964,6 +24964,11 @@
     "aliases": []
   },
   {
+    "name": "Canal C",
+    "id": "CanalC.es",
+    "aliases": []
+  },
+  {
     "name": "Canal C del Zulia",
     "id": "CanalCdelZulia.ve",
     "aliases": [
@@ -24973,11 +24978,6 @@
   {
     "name": "Canal C Junior",
     "id": "CanalCJunior.cg",
-    "aliases": []
-  },
-  {
-    "name": "Canal C:",
-    "id": "CanalC.es",
     "aliases": []
   },
   {
@@ -26306,11 +26306,6 @@
     "aliases": []
   },
   {
-    "name": "Canal+ 4K Ultra",
-    "id": "CanalPlus4KUltraHD.pl",
-    "aliases": []
-  },
-  {
     "name": "Canal+ Action",
     "id": "CanalPlusAction.et",
     "aliases": []
@@ -27044,6 +27039,11 @@
   {
     "name": "Canal+ Top 14",
     "id": "CanalPlusTop14.fr",
+    "aliases": []
+  },
+  {
+    "name": "Canal+ Ultra",
+    "id": "CanalPlus4KUltraHD.pl",
     "aliases": []
   },
   {
@@ -27860,6 +27860,13 @@
     "aliases": []
   },
   {
+    "name": "Cartoon Network +",
+    "id": "CartoonNetworkHDPlus.in",
+    "aliases": [
+      "CN +"
+    ]
+  },
+  {
     "name": "Cartoon Network Africa",
     "id": "CartoonNetworkAfrica.uk",
     "aliases": []
@@ -27879,13 +27886,6 @@
     "id": "CartoonNetworkCEE.uk",
     "aliases": [
       "Cartoon Network"
-    ]
-  },
-  {
-    "name": "Cartoon Network HD+",
-    "id": "CartoonNetworkHDPlus.in",
-    "aliases": [
-      "CN HD+"
     ]
   },
   {
@@ -33601,11 +33601,6 @@
     "aliases": []
   },
   {
-    "name": "CNC HD Online",
-    "id": "CNCHDOnline.co",
-    "aliases": []
-  },
-  {
     "name": "CNC Ipiales",
     "id": "CNCIpiales.co",
     "aliases": []
@@ -33623,6 +33618,11 @@
   {
     "name": "CNC Medellin",
     "id": "CNCMedellin.co",
+    "aliases": []
+  },
+  {
+    "name": "CNC Online",
+    "id": "CNCHDOnline.co",
     "aliases": []
   },
   {
@@ -35504,7 +35504,7 @@
     "name": "CPAC French",
     "id": "CPACFrench.ca",
     "aliases": [
-      "Cable Public Affairs Channel (French)"
+      "Cable Public Affairs Channel French"
     ]
   },
   {
@@ -36722,7 +36722,7 @@
     "aliases": []
   },
   {
-    "name": "CV10 HD Mercedes",
+    "name": "CV10 Mercedes",
     "id": "CV10HDMercedes.uy",
     "aliases": []
   },
@@ -41859,6 +41859,11 @@
     "aliases": []
   },
   {
+    "name": "Dream TV",
+    "id": "UHDDreamTV.kr",
+    "aliases": []
+  },
+  {
     "name": "Dream'In TV",
     "id": "DreamInTV.mg",
     "aliases": []
@@ -43412,6 +43417,11 @@
     ]
   },
   {
+    "name": "ECAT Channel",
+    "id": "ECATHDChannel.us",
+    "aliases": []
+  },
+  {
     "name": "ECAT Education Channel",
     "id": "ECATEducationChannel.us",
     "aliases": []
@@ -43419,11 +43429,6 @@
   {
     "name": "ECAT Government Channel",
     "id": "ECATGovernmentChannel.us",
-    "aliases": []
-  },
-  {
-    "name": "ECAT HD Channel",
-    "id": "ECATHDChannel.us",
     "aliases": []
   },
   {
@@ -47538,47 +47543,47 @@
     "aliases": []
   },
   {
-    "name": "Eurosport 360 HD 1",
+    "name": "Eurosport 360 1",
     "id": "Eurosport360HD1.fr",
     "aliases": []
   },
   {
-    "name": "Eurosport 360 HD 2",
+    "name": "Eurosport 360 2",
     "id": "Eurosport360HD2.fr",
     "aliases": []
   },
   {
-    "name": "Eurosport 360 HD 3",
+    "name": "Eurosport 360 3",
     "id": "Eurosport360HD3.fr",
     "aliases": []
   },
   {
-    "name": "Eurosport 360 HD 4",
+    "name": "Eurosport 360 4",
     "id": "Eurosport360HD4.fr",
     "aliases": []
   },
   {
-    "name": "Eurosport 360 HD 5",
+    "name": "Eurosport 360 5",
     "id": "Eurosport360HD5.fr",
     "aliases": []
   },
   {
-    "name": "Eurosport 360 HD 6",
+    "name": "Eurosport 360 6",
     "id": "Eurosport360HD6.fr",
     "aliases": []
   },
   {
-    "name": "Eurosport 360 HD 7",
+    "name": "Eurosport 360 7",
     "id": "Eurosport360HD7.fr",
     "aliases": []
   },
   {
-    "name": "Eurosport 360 HD 8",
+    "name": "Eurosport 360 8",
     "id": "Eurosport360HD8.fr",
     "aliases": []
   },
   {
-    "name": "Eurosport 360 HD 9",
+    "name": "Eurosport 360 9",
     "id": "Eurosport360HD9.fr",
     "aliases": []
   },
@@ -47590,11 +47595,6 @@
   {
     "name": "Eurosport 4 Polska",
     "id": "Eurosport4Polska.pl",
-    "aliases": []
-  },
-  {
-    "name": "Eurosport 4K Czechia",
-    "id": "Eurosport4KCzechia.cz",
     "aliases": []
   },
   {
@@ -47620,6 +47620,11 @@
   {
     "name": "Eurosport 9",
     "id": "Eurosport9.fr",
+    "aliases": []
+  },
+  {
+    "name": "Eurosport Czechia",
+    "id": "Eurosport4KCzechia.cz",
     "aliases": []
   },
   {
@@ -47730,12 +47735,12 @@
     "aliases": []
   },
   {
-    "name": "Eventos MC HD 2",
+    "name": "Eventos MC 2",
     "id": "EventosMCHD2.uy",
     "aliases": []
   },
   {
-    "name": "Eventos MC HD 3",
+    "name": "Eventos MC 3",
     "id": "EventosMCHD3.uy",
     "aliases": []
   },
@@ -47990,7 +47995,7 @@
     ]
   },
   {
-    "name": "Explorer HD Channel",
+    "name": "Explorer Channel",
     "id": "ExplorerHDChannel.it",
     "aliases": []
   },
@@ -53512,7 +53517,7 @@
     "name": "Game One",
     "id": "GameOne.fr",
     "aliases": [
-      "C:"
+      "C"
     ]
   },
   {
@@ -53899,7 +53904,7 @@
     "aliases": []
   },
   {
-    "name": "GCSC HD-TV",
+    "name": "GCSC -TV",
     "id": "GCSCHDTV.us",
     "aliases": []
   },
@@ -59046,21 +59051,6 @@
     ]
   },
   {
-    "name": "HD Life",
-    "id": "HDLife.ru",
-    "aliases": []
-  },
-  {
-    "name": "HD Media",
-    "id": "HDMedia.ru",
-    "aliases": []
-  },
-  {
-    "name": "HD Media 3D",
-    "id": "HDMedia3D.ru",
-    "aliases": []
-  },
-  {
     "name": "HD365 TV",
     "id": "HD365TV.ro",
     "aliases": []
@@ -59430,6 +59420,11 @@
   {
     "name": "Herceg TV",
     "id": "HercegTV.ba",
+    "aliases": []
+  },
+  {
+    "name": "HERiTAGE",
+    "id": "4KHERiTAGE.us",
     "aliases": []
   },
   {
@@ -59991,7 +59986,7 @@
     "aliases": []
   },
   {
-    "name": "Hispasat 4K TV",
+    "name": "Hispasat TV",
     "id": "Hispasat4KTV.es",
     "aliases": []
   },
@@ -62942,6 +62937,11 @@
     "aliases": []
   },
   {
+    "name": "i-CABLE 603",
+    "id": "iCABLEHD603.hk",
+    "aliases": []
+  },
+  {
     "name": "i-CABLE Cable Movies",
     "id": "iCABLECableMovies.hk",
     "aliases": []
@@ -62964,11 +62964,6 @@
   {
     "name": "i-CABLE Finance Info Channel",
     "id": "iCABLEFinanceInfoChannel.hk",
-    "aliases": []
-  },
-  {
-    "name": "i-CABLE HD 603",
-    "id": "iCABLEHD603.hk",
     "aliases": []
   },
   {
@@ -64533,7 +64528,7 @@
     "name": "Info",
     "id": "InfoHD.ro",
     "aliases": [
-      "Info HD Deva"
+      "Info Deva"
     ]
   },
   {
@@ -69314,9 +69309,7 @@
   {
     "name": "Kantipur Max 2",
     "id": "KantipurMax2.np",
-    "aliases": [
-      "Kantipur Max HD 2"
-    ]
+    "aliases": []
   },
   {
     "name": "Kantipur TV",
@@ -72544,7 +72537,7 @@
     "aliases": []
   },
   {
-    "name": "Koshi 4K Television",
+    "name": "Koshi Television",
     "id": "Koshi4KTelevision.np",
     "aliases": []
   },
@@ -75814,10 +75807,10 @@
     ]
   },
   {
-    "name": "LaLigaTV UHD por Movistar Plus+",
+    "name": "LaLigaTV por Movistar Plus+",
     "id": "LaLigaTVUHDporMovistarPlusPlus.es",
     "aliases": [
-      "LaLiga UHD por Movistar Plus+",
+      "LaLiga por Movistar Plus+",
       "Movistar LaLiga"
     ]
   },
@@ -77102,6 +77095,11 @@
   },
   {
     "name": "Life",
+    "id": "HDLife.ru",
+    "aliases": []
+  },
+  {
+    "name": "Life",
     "id": "Life.id",
     "aliases": []
   },
@@ -77123,11 +77121,6 @@
     "aliases": []
   },
   {
-    "name": "Life HD TV",
-    "id": "LifeHDTV.cd",
-    "aliases": []
-  },
-  {
     "name": "Life OK",
     "id": "LifeOK.in",
     "aliases": []
@@ -77140,6 +77133,11 @@
   {
     "name": "Life Sports TV",
     "id": "LifeSportsTV.kr",
+    "aliases": []
+  },
+  {
+    "name": "Life TV",
+    "id": "LifeHDTV.cd",
     "aliases": []
   },
   {
@@ -77346,7 +77344,7 @@
     ]
   },
   {
-    "name": "Liga de Campeones 2 UHD por Movistar Plus+",
+    "name": "Liga de Campeones 2 por Movistar Plus+",
     "id": "LigadeCampeones2UHDporMovistarPlusPlus.es",
     "aliases": []
   },
@@ -77407,7 +77405,7 @@
     ]
   },
   {
-    "name": "Liga de Campeones UHD por Movistar Plus+",
+    "name": "Liga de Campeones por Movistar Plus+",
     "id": "LigadeCampeonesUHDporMovistarPlusPlus.es",
     "aliases": [
       "Movistar Liga de Campeones"
@@ -77496,7 +77494,7 @@
     "aliases": []
   },
   {
-    "name": "Like HD TV",
+    "name": "Like TV",
     "id": "LikeHDTV.mn",
     "aliases": []
   },
@@ -78356,7 +78354,7 @@
     "aliases": []
   },
   {
-    "name": "Lollywood HD TV",
+    "name": "Lollywood TV",
     "id": "LollywoodHDTV.cd",
     "aliases": []
   },
@@ -82690,6 +82688,16 @@
     "aliases": []
   },
   {
+    "name": "Media",
+    "id": "HDMedia.ru",
+    "aliases": []
+  },
+  {
+    "name": "Media 3D",
+    "id": "HDMedia3D.ru",
+    "aliases": []
+  },
+  {
     "name": "Media Infos TV",
     "id": "MediaInfosTV.sn",
     "aliases": []
@@ -82723,7 +82731,7 @@
     "name": "Media Today News",
     "id": "MediaTodayNewsHD.in",
     "aliases": [
-      "Media Today News HD Thodupuzha"
+      "Media Today News Thodupuzha"
     ]
   },
   {
@@ -83469,6 +83477,11 @@
     "aliases": []
   },
   {
+    "name": "Merrimack TV Channel 1071",
+    "id": "MerrimackTVHDChannel1071.us",
+    "aliases": []
+  },
+  {
     "name": "Merrimack TV Community Channel 23",
     "id": "MerrimackTVCommunityChannel23.us",
     "aliases": []
@@ -83481,11 +83494,6 @@
   {
     "name": "Merrimack TV Government Channel 20",
     "id": "MerrimackTVGovernmentChannel20.us",
-    "aliases": []
-  },
-  {
-    "name": "Merrimack TV HD Channel 1071",
-    "id": "MerrimackTVHDChannel1071.us",
     "aliases": []
   },
   {
@@ -86081,7 +86089,7 @@
     "aliases": []
   },
   {
-    "name": "Moonlight HD TV",
+    "name": "Moonlight TV",
     "id": "MoonlightHDTV.np",
     "aliases": []
   },
@@ -86099,7 +86107,7 @@
     "name": "Mooz",
     "id": "MoozHD.ro",
     "aliases": [
-      "Mooz HD Hits"
+      "Mooz Hits"
     ]
   },
   {
@@ -94156,6 +94164,11 @@
     "aliases": []
   },
   {
+    "name": "Nick +",
+    "id": "NickHDPlus.in",
+    "aliases": []
+  },
+  {
     "name": "Nick Clasico",
     "id": "NickClasico.us",
     "aliases": []
@@ -94168,11 +94181,6 @@
   {
     "name": "Nick en Espanol",
     "id": "NickenEspanol.us",
-    "aliases": []
-  },
-  {
-    "name": "Nick HD+",
-    "id": "NickHDPlus.in",
     "aliases": []
   },
   {
@@ -96494,8 +96502,18 @@
     "aliases": []
   },
   {
+    "name": "now Sports 1",
+    "id": "nowSports4K1.hk",
+    "aliases": []
+  },
+  {
     "name": "now Sports 2",
     "id": "nowSports2.hk",
+    "aliases": []
+  },
+  {
+    "name": "now Sports 2",
+    "id": "nowSports4K2.hk",
     "aliases": []
   },
   {
@@ -96509,26 +96527,6 @@
     "aliases": []
   },
   {
-    "name": "now Sports 4K 1",
-    "id": "nowSports4K1.hk",
-    "aliases": []
-  },
-  {
-    "name": "now Sports 4K 2",
-    "id": "nowSports4K2.hk",
-    "aliases": []
-  },
-  {
-    "name": "now Sports 4K 616",
-    "id": "nowSports4K616.hk",
-    "aliases": []
-  },
-  {
-    "name": "now Sports 4K 617",
-    "id": "nowSports4K617.hk",
-    "aliases": []
-  },
-  {
     "name": "now Sports 5",
     "id": "nowSports5.hk",
     "aliases": []
@@ -96536,6 +96534,16 @@
   {
     "name": "now Sports 6",
     "id": "nowSports6.hk",
+    "aliases": []
+  },
+  {
+    "name": "now Sports 616",
+    "id": "nowSports4K616.hk",
+    "aliases": []
+  },
+  {
+    "name": "now Sports 617",
+    "id": "nowSports4K617.hk",
     "aliases": []
   },
   {
@@ -99360,7 +99368,6 @@
     "name": "One 31",
     "id": "One31.th",
     "aliases": [
-      "ONE HD 31",
       "Channel One 31",
       "One",
       "GMM One",
@@ -100788,17 +100795,17 @@
     "aliases": []
   },
   {
-    "name": "Ours HD 1",
+    "name": "Ours 1",
     "id": "OursHD1.tw",
     "aliases": []
   },
   {
-    "name": "Ours HD 2",
+    "name": "Ours 2",
     "id": "OursHD2.tw",
     "aliases": []
   },
   {
-    "name": "Ours HD 3",
+    "name": "Ours 3",
     "id": "OursHD3.tw",
     "aliases": []
   },
@@ -102660,6 +102667,16 @@
     "aliases": []
   },
   {
+    "name": "Penthouse 1",
+    "id": "PenthouseHD1.us",
+    "aliases": []
+  },
+  {
+    "name": "Penthouse 2",
+    "id": "PenthouseHD2.us",
+    "aliases": []
+  },
+  {
     "name": "Penthouse After Midnight",
     "id": "PenthouseAfterMidnight.us",
     "aliases": []
@@ -102672,16 +102689,6 @@
   {
     "name": "Penthouse Gold",
     "id": "PenthouseGold.us",
-    "aliases": []
-  },
-  {
-    "name": "Penthouse HD 1",
-    "id": "PenthouseHD1.us",
-    "aliases": []
-  },
-  {
-    "name": "Penthouse HD 2",
-    "id": "PenthouseHD2.us",
     "aliases": []
   },
   {
@@ -107759,7 +107766,7 @@
     "name": "PPTV",
     "id": "PPTV.th",
     "aliases": [
-      "PPTV HD 36",
+      "PPTV 36",
       "Prasert Prasarttong-Osoth Television"
     ]
   },
@@ -109363,11 +109370,6 @@
     "aliases": []
   },
   {
-    "name": "Public 4K TV",
-    "id": "Public4KTV.np",
-    "aliases": []
-  },
-  {
     "name": "Public First",
     "id": "PublicFirst.in",
     "aliases": []
@@ -109390,6 +109392,11 @@
   {
     "name": "Public Senat 24/24",
     "id": "PublicSenat2424.fr",
+    "aliases": []
+  },
+  {
+    "name": "Public TV",
+    "id": "Public4KTV.np",
     "aliases": []
   },
   {
@@ -118986,7 +118993,7 @@
     "name": "Russian Extreme",
     "id": "RussianExtreme.ru",
     "aliases": [
-      "SD REX"
+      "REX"
     ]
   },
   {
@@ -121391,7 +121398,7 @@
     ]
   },
   {
-    "name": "SCM TV HD 32.1",
+    "name": "SCM TV 32.1",
     "id": "SCMTVHD321.bo",
     "aliases": []
   },
@@ -123377,7 +123384,7 @@
     "aliases": [
       "Shokiruyuschee",
       "Kinopokaz",
-      "Kinopokaz HD-1"
+      "Kinopokaz -1"
     ]
   },
   {
@@ -128395,11 +128402,6 @@
     "aliases": []
   },
   {
-    "name": "Space 4K TV",
-    "id": "Space4KTV.np",
-    "aliases": []
-  },
-  {
     "name": "Space Channel",
     "id": "SpaceChannel.us",
     "aliases": []
@@ -128438,6 +128440,11 @@
   {
     "name": "Space Shower TV Plus",
     "id": "SpaceShowerTVPlus.jp",
+    "aliases": []
+  },
+  {
+    "name": "Space TV",
+    "id": "Space4KTV.np",
     "aliases": []
   },
   {
@@ -132964,17 +132971,17 @@
     "aliases": []
   },
   {
+    "name": "Sukachan 1",
+    "id": "Sukachan4K1.jp",
+    "aliases": []
+  },
+  {
     "name": "Sukachan 12",
     "id": "Sukachan12.jp",
     "aliases": []
   },
   {
-    "name": "Sukachan 4K 1",
-    "id": "Sukachan4K1.jp",
-    "aliases": []
-  },
-  {
-    "name": "Sukachan 4K 2",
+    "name": "Sukachan 2",
     "id": "Sukachan4K2.jp",
     "aliases": []
   },
@@ -142074,7 +142081,7 @@
     "id": "TLC.fr",
     "aliases": [
       "Discovery Real Time",
-      "Discovery HD Showcase",
+      "Discovery Showcase",
       "Discovery Science",
       "The Learning Channel"
     ]
@@ -147968,11 +147975,6 @@
     "aliases": []
   },
   {
-    "name": "TV HD Tropical",
-    "id": "TVHDTropical.bo",
-    "aliases": []
-  },
-  {
     "name": "TV Hellin",
     "id": "TVHellin.es",
     "aliases": []
@@ -150653,6 +150655,11 @@
   {
     "name": "TV Tribuna Band",
     "id": "TVTribunaBand.br",
+    "aliases": []
+  },
+  {
+    "name": "TV Tropical",
+    "id": "TVHDTropical.bo",
     "aliases": []
   },
   {
@@ -155045,7 +155052,7 @@
     "aliases": [
       "Dave",
       "UKTV G2",
-      "UK G²",
+      "UK G2",
       "UK Gold 2",
       "UK Gold Classics"
     ]
@@ -155394,16 +155401,6 @@
     "aliases": []
   },
   {
-    "name": "UHD 1",
-    "id": "UHD1.lu",
-    "aliases": []
-  },
-  {
-    "name": "UHD Dream TV",
-    "id": "UHDDreamTV.kr",
-    "aliases": []
-  },
-  {
     "name": "UIA-TV",
     "id": "UIATV.pr",
     "aliases": [
@@ -155499,6 +155496,11 @@
     "aliases": []
   },
   {
+    "name": "Ultra Cinema",
+    "id": "UltraHDCinema.ru",
+    "aliases": []
+  },
+  {
     "name": "Ultra Clasico",
     "id": "UltraClasico.us",
     "aliases": []
@@ -155521,11 +155523,6 @@
   {
     "name": "Ultra Film",
     "id": "UltraFilm.us",
-    "aliases": []
-  },
-  {
-    "name": "Ultra HD Cinema",
-    "id": "UltraHDCinema.ru",
     "aliases": []
   },
   {
@@ -156872,6 +156869,11 @@
     "aliases": []
   },
   {
+    "name": "UTV 24x7",
+    "id": "UTVHD24x7.in",
+    "aliases": []
+  },
+  {
     "name": "UTV Action",
     "id": "UTVAction.in",
     "aliases": []
@@ -156879,11 +156881,6 @@
   {
     "name": "UTV Africa",
     "id": "UTVAfrica.ng",
-    "aliases": []
-  },
-  {
-    "name": "UTV HD 24x7",
-    "id": "UTVHD24x7.in",
     "aliases": []
   },
   {
@@ -159583,7 +159580,7 @@
     "name": "viju+ Planet",
     "id": "vijuPlusPlanet.ru",
     "aliases": [
-      "Viasat Nature HD/Viasat History"
+      "Viasat Nature /Viasat History"
     ]
   },
   {
@@ -168228,7 +168225,7 @@
     "aliases": []
   },
   {
-    "name": "Zee Nepal 4K TV",
+    "name": "Zee Nepal TV",
     "id": "ZeeNepal4KTV.np",
     "aliases": []
   },
