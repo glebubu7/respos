@@ -648,14 +648,10 @@ export class PlayerScreen extends Screen {
       const section = h('div', { class: 'banner-epg-section banner-epg-slot banner-epg-slot-' + index });
       if (entry.programme) {
         const item = entry.programme;
-        section.appendChild(h('div', { class: 'banner-epg-title' }, item.title || 'Без названия'));
         section.appendChild(h('div', { class: 'banner-epg-time' }, index === 0
-          ? format(new Date(item.start)) + ' – ' + format(new Date(item.stop))
-          : 'Начало в ' + format(new Date(item.start))));
-        if (index === 0) {
-          const progress = Math.max(0, Math.min(100, ((Date.now() - item.start) / Math.max(1, item.stop - item.start)) * 100));
-          section.appendChild(h('div', { class: 'banner-epg-progress' }, h('div', { class: 'banner-epg-progress-value', style: { width: progress + '%' } })));
-        }
+          ? format(new Date(item.start)) + '–' + format(new Date(item.stop))
+          : format(new Date(item.start))));
+        section.appendChild(h('div', { class: 'banner-epg-title' }, item.title || 'Без названия'));
       } else section.appendChild(h('div', { class: 'banner-epg-empty' }, entry.empty));
       target.appendChild(section);
     });
