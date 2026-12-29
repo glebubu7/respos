@@ -1075,9 +1075,9 @@ body.no-sidebar .content {
 }
 .banner-epg {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 1rem;
+  gap: 0.15rem;
   flex: 1 1 auto;
   min-width: 0;
   margin-left: 1.25rem;
@@ -1085,10 +1085,12 @@ body.no-sidebar .content {
   border-left: 1px solid rgba(255, 255, 255, 0.3);
 }
 .banner-epg-section {
+  display: flex;
+  align-items: center;
   min-width: 0;
-  padding: 0.65rem 0.85rem;
-  border-radius: 0.55rem;
-  background: rgba(255, 255, 255, 0.07);
+  gap: 0.75rem;
+  padding: 0.12rem 0;
+  background: transparent;
 }
 .banner-epg-empty {
   margin-top: 0.5rem;
@@ -1108,19 +1110,23 @@ body.no-sidebar .content {
   letter-spacing: 0.08em;
 }
 .banner-epg-title {
-  display: -webkit-box;
-  margin-top: 0.35rem;
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-top: 0;
   overflow: hidden;
   font-family: var(--display);
   color: #ffffff;
   font-size: 1.9rem;
   font-weight: 700;
   line-height: 1.2;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .banner-epg-time {
-  margin-top: 0.4rem;
+  flex: 0 0 7.4rem;
+  margin-top: 0;
+  white-space: nowrap;
   color: rgba(255, 255, 255, 0.9);
   font-size: 1.15rem;
   font-weight: 600;
