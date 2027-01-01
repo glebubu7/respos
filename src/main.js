@@ -153,7 +153,9 @@ async function start() {
   });
   await playlistReady;
   // Channel artwork is independent from programme data; refresh it quietly.
-  refreshChannelIcons(catalog.channels, false).then(() => notifyCatalogChange()).catch((error) => console.warn('Channel icons refresh failed', error));
+  // Refresh the logo directory on each cold start; applyChannelIcons also
+  // reapplies the refreshed URLs when a playlist refresh replaces the list.
+  refreshChannelIcons(catalog.channels, true).then(() => notifyCatalogChange()).catch((error) => console.warn('Channel icons refresh failed', error));
   openSection('live');
   startupComplete = true;
 
