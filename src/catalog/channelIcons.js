@@ -111,7 +111,12 @@ function findIcon(channel) {
 }
 
 export function applyChannelIcons(channels) {
-  (channels || []).forEach((channel) => { if (!channel.l) channel.l = findIcon(channel); });
+  (channels || []).forEach((channel) => {
+    const latestIcon = findIcon(channel);
+    // The playlist may contain an old tvg-logo. Prefer the latest logo
+    // directory entry whenever one is available, including after a reboot.
+    if (latestIcon && channel.l !== latestIcon) channel.l = latestIcon;
+  });
   return channels;
 }
 
