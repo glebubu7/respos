@@ -148,7 +148,9 @@ export class ChannelGrid {
     const height = this.el.clientHeight - padY;
     const rem = window.innerWidth / 120; // matches html { font-size } in app.css
     const gap = 1.25 * rem;
-    const tileW = (width - gap * (COLUMNS - 1)) / COLUMNS;
+    // Round down to whole pixels so fractional TV viewport widths cannot
+    // push the sixth tile beyond the right edge after CSS pixel rounding.
+    const tileW = Math.floor((width - gap * (COLUMNS - 1)) / COLUMNS);
     const plateH = tileW * 0.5625;
     // The tile contains a 1.8rem name line, margins and a 1.8rem badge
     // line. Reserve enough room so the last row and its badges are not clipped.
