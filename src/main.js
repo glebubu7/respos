@@ -147,15 +147,21 @@ async function start() {
   // Restore the saved playlist before doing non-essential cache maintenance.
   // Logo-cache scanning must never delay the offline-first channel list.
   await loadChannelIcons().catch(() => {});
-  const playlistReady = loadActive();
-  applyLogoSettings().catch((error) => {
+  // The grid may render immediately after openSection(). Initialise the logo
+  // cache first so bindLogo never silently skips the first batch of tiles.
+  await applyLogoSettings().catch((error) => {
     console.warn('Could not initialise logo cache', error);
   });
-  await playlistReady;
+  await loadActive();
   // Channel artwork is independent from programme data; refresh it quietly.
   // Refresh the logo directory on each cold start; applyChannelIcons also
   // reapplies the refreshed URLs when a playlist refresh replaces the list.
-  refreshChannelIcons(catalog.channels, true).then(() => notifyCatalogChange()).catch((error) => console.warn('Channel icons refresh failed', error));
+  refreshChannelIcons(catalog.channels, true)
+    .then((result) => {
+      notifyCatalogChange();
+      if (result && result.warning) console.warn('Channel icons refresh warning', result.warning);
+    })
+    .catch((error) => console.warn('Channel icons refresh failed', error));
   openSection('live');
   startupComplete = true;
 
