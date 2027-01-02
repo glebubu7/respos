@@ -170,14 +170,6 @@ export class SettingsScreen extends Screen {
       if (v === undefined) return;
       // main.js applies cache-related changes (onSettingsChange).
       updateSettings({ [key]: v });
-      if (key === 'epgProvider') {
-        try {
-          await refreshCatalogEpgMatches();
-          toast(v === 'nexus' ? 'Включён IPTV Nexus: новый справочник и API' : 'Включён старый epg.pw: старый справочник и API');
-        } catch (error) {
-          toast('Не удалось переключить справочник: ' + (error.message || error), 'error');
-        }
-      }
       setTimeout(() => this.render(), 50);
     }, hint);
   }
@@ -546,18 +538,14 @@ export class SettingsScreen extends Screen {
 
     section('Телепрограмма (EPG)');
     const epgDirectory = getEpgPwDirectoryInfo();
-    items.push(this.picker('epgProvider', 'Источник телепрограммы', [
-      { label: 'Старый API (epg.pw)', value: 'epgPw' },
-      { label: 'IPTV Nexus', value: 'nexus' },
-    ], 'Справочник и API всегда переключаются вместе. Запрос выполняется только при выборе канала.'));
     const epgChannelCount = Object.keys(catalog.epgMatches || {}).length;
     const epgTotalChannels = catalog.channels.length;
     items.push(h('p', { class: 'settings-note' },
-      'Источник: ' + epgDirectory.providerLabel + ' API · запрос программы только для выбранного канала. XMLTV не загружается. '
+      'Источник: epg.pw API · онлайн-запрос по ID канала. XMLTV отключён. '
       + (epgDirectory.directoryLoaded ? 'Встроенный справочник загружен: ' + epgDirectory.directoryCount + ' записей. ' : 'Ошибка встроенного справочника ID. ')
       + 'Ответы API и рабочие данные EPG хранятся только во временной папке /tmp/respos-temp/ и исчезают после перезагрузки ТВ.'));
     items.push(this.row('epgMatches', 'Каналы с EPG ID', epgChannelCount + ' / ' + epgTotalChannels,
-      () => this.render(), 'Сопоставление по уникальному названию с ID из справочника выбранного источника.'));
+      () => this.render(), 'Сопоставление по уникальному названию с ID из встроенного epg-channel.json.'));
     
     section('Логотипы телеканалов');
     items.push(this.row('iconsRefresh', 'Обновить логотипы сейчас', 'EPG.ONE · только иконки', async () => {

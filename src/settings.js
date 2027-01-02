@@ -30,8 +30,6 @@ export const START_MODES = {
 
 /** Default values for every setting. */
 export const DEFAULTS = {
-  /** Paired channel directory + per-channel programme API. */
-  epgProvider: 'epgPw',
   /** Key of REFRESH_POLICIES. */
   refresh: 'week',
   /** Independent XMLTV update policy. */

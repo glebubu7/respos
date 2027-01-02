@@ -52,7 +52,7 @@ const epgWindowMemory = new Map();
 const EPG_MEMORY_TTL_MS = 5 * 60 * 1000;
 function epgMemoryKey(channel) {
   const d = new Date();
-  return String(getSettings().epgProvider || 'epgPw') + '|' + String(channel && channel.k || channel && channel.n || '') + '|' + d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+  return String(channel && channel.k || channel && channel.n || '') + '|' + d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
 }
 
 export class PlayerScreen extends Screen {

@@ -10,8 +10,6 @@ import { fetchText } from '../net/http.js';
 import directoryData from '../data/epg-channel.json' with { type: 'json' };
 import { programmeWindow } from './epgQuery.js';
 import { channelEpgBaseName, channelEpgOffsetMinutes, sameEpgProgrammeSchedule } from './epgTime.js';
-import { getSettings } from '../settings.js';
-import { getEpgNexusDirectoryInfo, inspectEpgNexusChannel, matchEpgNexusChannels, getEpgNexusWindow } from './epgNexus.js';
 
 const API_URL = 'https://epg.pw/api/epg.json';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
@@ -38,12 +36,10 @@ async function loadDirectory() {
 
 /** Metadata for the channel-ID directory embedded in the IPK. */
 export function getEpgPwDirectoryInfo() {
-  if (getSettings().epgProvider === 'nexus') return getEpgNexusDirectoryInfo();
-  return { directoryLoaded: Array.isArray(directoryData), directoryCount: Array.isArray(directoryData) ? directoryData.length : 0, provider: 'epgPw', providerLabel: 'epg.pw' };
+  return { directoryLoaded: Array.isArray(directoryData), directoryCount: Array.isArray(directoryData) ? directoryData.length : 0 };
 }
 /** Match playlist channels only when the bundled directory yields one unique ID. */
 export async function matchEpgPwChannels(channels) {
-  if (getSettings().epgProvider === 'nexus') return matchEpgNexusChannels(channels);
   const rows = await loadDirectory();
   const index = Object.create(null);
   rows.forEach((row) => {
@@ -73,7 +69,6 @@ export async function matchEpgPwChannels(channels) {
 
 /** Reports directory loading and deterministic channel-ID matching for the player banner. */
 export async function inspectEpgPwChannel(channel) {
-  if (getSettings().epgProvider === 'nexus') return inspectEpgNexusChannel(channel);
   const names = [channel && channel.n, channel && channel.t]
     .map(fold).filter(Boolean);
   try {
@@ -207,7 +202,6 @@ function regionalRowsForName(name, rows) {
 }
 /** Exact ID first; otherwise use the closest regional feed and convert its clock. */
 export async function getEpgPwWindow(channel, now, futureCount) {
-  if (getSettings().epgProvider === 'nexus') return getEpgNexusWindow(channel, now, futureCount);
   if (!channel) return null;
   const rows = await loadDirectory();
   const channelName = String(channel.n || channel.t || '');
