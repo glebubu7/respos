@@ -87,11 +87,26 @@ function pump() {
         if (img.parentNode) img.parentNode.classList.add('has-logo');
       };
       img.src = objectUrl;
-    }).catch(() => {}).then(() => { active -= 1; pump(); });
+    }).catch(() => {
+      // A helper service can still be waking immediately after TV startup.
+      // Retry a transient first failure instead of permanently hiding the logo.
+      const attempts = Number(img.__logoAttempts) || 0;
+      if (img.__logo === source && attempts < 2) {
+        img.__logoAttempts = attempts + 1;
+        failed.delete(source);
+        setTimeout(() => {
+          if (img.__logo === source && document.documentElement.contains(img)) {
+            queue.push(img);
+            pump();
+          }
+        }, 1800 * (attempts + 1));
+      }
+    }).then(() => { active -= 1; pump(); });
   }
 }
 export function bindLogo(img, url) {
   if (!enabled || !url || failed.has(url)) return;
+  if (img.__logo !== url) img.__logoAttempts = 0;
   img.__logo = url;
   const hit = getMemory(url);
   if (hit) {
